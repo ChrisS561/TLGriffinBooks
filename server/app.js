@@ -5,7 +5,8 @@ const { rateLimit } = require('express-rate-limit');
 const { newsletterEmail, welcomeEmail } = require('./lib/emails');
 const { createToken, isValidToken } = require('./lib/unsubscribeToken');
 
-const EMAIL_PATTERN = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
+const EMAIL_PATTERN = /^[^\s@<>"',;]+@[^\s@<>"',;.]+(\.[^\s@<>"',;.]+)+$/;
+const isEmail = (value) => value.length <= 254 && EMAIL_PATTERN.test(value);
 const SEND_BATCH_SIZE = 25;
 
 const ALLOWED_ORIGINS = [
@@ -36,15 +37,19 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 	app.use(express.json({ limit: '200kb' }));
 	app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 
-	const publicLimit = rateLimit({
+	const limitOptions = {
 		windowMs: 15 * 60 * 1000,
-		limit: 10,
 		standardHeaders: true,
 		legacyHeaders: false,
+		message: { success: false, error: 'Too many attempts. Please try again later.' },
+	};
+	const adminLimit = rateLimit({ ...limitOptions, limit: 30 });
+	const publicLimit = rateLimit({
+		...limitOptions,
+		limit: 10,
 		// Mail apps send one-click unsubscribes for many people from the same address.
 		// Those requests carry a signature, so they need no limit.
 		skip: (req) => req.path === '/api/unsubscribe' && Boolean(req.query.token),
-		message: { success: false, error: 'Too many attempts. Please try again later.' },
 	});
 
 	const requireAdmin = async (req, res, next) => {
@@ -91,7 +96,7 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 		if (!firstname || !lastname || firstname.length > 100 || lastname.length > 100) {
 			return res.status(400).json({ success: false, error: 'Please enter your first and last name.' });
 		}
-		if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+		if (!isEmail(email)) {
 			return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
 		}
 
@@ -145,7 +150,7 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 				// Remove any duplicate signups for the same address too.
 				matches = await users.where('email', '==', subscriber.data().email).get();
 			} else {
-				if (!EMAIL_PATTERN.test(email)) {
+				if (!isEmail(email)) {
 					return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
 				}
 				matches = await users.where('email', '==', email).get();
@@ -159,7 +164,7 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 	});
 
 	/** Sends a newsletter to every subscriber. Admin only. */
-	app.post('/api/newsletter', requireAdmin, async (req, res) => {
+	app.post('/api/newsletter', adminLimit, requireAdmin, async (req, res) => {
 		const name = cleanText(req.body?.name);
 		const subject = cleanText(req.body?.subject);
 		const message = cleanText(req.body?.message);
@@ -178,7 +183,7 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 			const recipients = new Map(); // one email per address, even if signed up twice
 			snapshot.docs.forEach((doc) => {
 				const email = cleanText(doc.data().email).toLowerCase();
-				if (EMAIL_PATTERN.test(email)) recipients.set(email, doc.id);
+				if (isEmail(email)) recipients.set(email, doc.id);
 			});
 
 			const queue = [...recipients];
