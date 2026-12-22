@@ -32,7 +32,7 @@ export default function MobileFooter({ toolbarColor }) {
 										marginTop: '1rem',
 									}}
 								>
-									T.L Griffin
+									T.L. Griffin
 								</Typography>
 							</Grid>
 							<Grid item xs={12}>

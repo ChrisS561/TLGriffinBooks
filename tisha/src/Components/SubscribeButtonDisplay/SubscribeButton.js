@@ -30,11 +30,7 @@ export default function SubscribeButton() {
 					Subscribe
 				</Button>
 			</Box>
-			<MobileSubscribeButton
-				handleOpen={handleOpen}
-				handleClose={handleClose}
-				open={open}
-			/>
+			<MobileSubscribeButton handleOpen={handleOpen} />
 		</>
 	);
 }

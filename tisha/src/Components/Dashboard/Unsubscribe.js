@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -7,54 +8,29 @@ import Box from '@mui/material/Box';
 import UnsubscribeIcon from '@mui/icons-material/Unsubscribe';
 import Typography from '@mui/material/Typography';
 import Container from '@mui/material/Container';
-import {
-	deleteDoc,
-	collection,
-	query,
-	where,
-	getDocs,
-} from 'firebase/firestore';
-import { db } from '../../Firebase/Firebase';
+import { postToApi } from '../../api';
 
 export default function UnsubscribeForm() {
-	const [email, setEmail] = useState('');
-	const [isSubmitted, setIsSubmitted] = useState(false);
-	const [message, setMessage] = useState('');
+	const [params] = useSearchParams();
+	const id = params.get('id');
+	const token = params.get('token');
 
-	const validateEmail = (email) => {
-		const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-		return regex.test(email);
-	};
+	const [email, setEmail] = useState('');
+	const [useLink, setUseLink] = useState(Boolean(id && token));
+	const [status, setStatus] = useState('idle');
+	const [error, setError] = useState('');
 
 	const handleSubmit = async (e) => {
 		e.preventDefault();
-
-		if (!validateEmail(email)) {
-			setIsSubmitted(false);
-			setMessage('Please enter a valid email address.');
-			return;
-		}
-        const lowercaseEmail = email.toLowerCase(); 
-		const usersRef = collection(db, 'users');
-
+		setStatus('sending');
+		setError('');
 		try {
-			const q = query(usersRef, where('email', '==', lowercaseEmail));
-			const querySnapshot = await getDocs(q);
-
-			if (querySnapshot.size === 0) {
-				setMessage('No user found with the provided email.');
-				return;
-			}
-
-			const doc = querySnapshot.docs[0];
-
-			console.log(doc.id, ' => ', doc.data());
-
-			await deleteDoc(doc.ref);
-			setIsSubmitted(true);
-            setMessage("")
-		} catch (error) {
-			setMessage('Error handling the submission: ' + error.message);
+			await postToApi('/unsubscribe', useLink ? { id, token } : { email });
+			setStatus('done');
+		} catch (err) {
+			setError(err.message);
+			setStatus('idle');
+			setUseLink(false);
 		}
 	};
 
@@ -72,38 +48,49 @@ export default function UnsubscribeForm() {
 				<Avatar sx={{ m: 1, bgcolor: '#72320A' }}>
 					<UnsubscribeIcon />
 				</Avatar>
-				<Typography component="h1" variant="h5" textAlign="center">
-					Sorry to see you leave. Please enter your email to unsubscribe.
-				</Typography>
-				<Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 3 }}>
-					<TextField
-						margin="normal"
-						required
-						fullWidth
-						id="email"
-						label="Email Address"
-						name="email"
-						autoComplete="email"
-						autoFocus
-						value={email}
-						onChange={(e) => setEmail(e.target.value)}
-						error={isSubmitted && !validateEmail(email)}
-						helperText={isSubmitted && !validateEmail(email) && message}
-					/>
-					<Button type="submit" fullWidth variant="contained" sx={{ mt: 2 }}>
-						Unsubscribe
-					</Button>
-					{isSubmitted && (
-						<Typography variant="body2" color="success" sx={{ mt: 2 }}>
-							Thank you. You have been unsubscribed.
+				{status === 'done' ? (
+					<Typography component="h1" variant="h5" textAlign="center" role="status">
+						You're unsubscribed. You won't receive any more newsletters.
+					</Typography>
+				) : (
+					<>
+						<Typography component="h1" variant="h5" textAlign="center">
+							{useLink
+								? 'Sorry to see you leave. Click below to unsubscribe.'
+								: 'Sorry to see you leave. Please enter your email to unsubscribe.'}
 						</Typography>
-					)}
-					{message && (
-						<Typography variant="body2" color="error" sx={{ mt: 2 }}>
-							{message}
-						</Typography>
-					)}
-				</Box>
+						<Box component="form" onSubmit={handleSubmit} sx={{ mt: 3, width: '100%' }}>
+							{!useLink && (
+								<TextField
+									margin="normal"
+									required
+									fullWidth
+									id="email"
+									label="Email Address"
+									name="email"
+									type="email"
+									autoComplete="email"
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+								/>
+							)}
+							<Button
+								type="submit"
+								fullWidth
+								variant="contained"
+								disabled={status === 'sending'}
+								sx={{ mt: 2 }}
+							>
+								Unsubscribe
+							</Button>
+							{error && (
+								<Typography variant="body2" color="error" role="alert" sx={{ mt: 2 }}>
+									{error}
+								</Typography>
+							)}
+						</Box>
+					</>
+				)}
 			</Box>
 		</Container>
 	);

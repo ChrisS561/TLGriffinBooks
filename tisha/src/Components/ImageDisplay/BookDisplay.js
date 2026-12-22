@@ -34,7 +34,7 @@ export default function BookDisplay({
 			>
 				<img
 					src="https://firebasestorage.googleapis.com/v0/b/tlgriffinbooks.appspot.com/o/Bookpic.jpg?alt=media&token=ba98885e-f06e-41e4-af0d-1c0b467546d6"
-					alt="Profile"
+					alt="Cover of A Woman's Worth by T.L. Griffin"
 					loading="lazy"
 					style={{
 						objectFit: 'cover',
@@ -42,6 +42,7 @@ export default function BookDisplay({
 						width: '100%',
 						maxWidth: '100%',
 						display: 'block',
+						aspectRatio: '608 / 882', // keeps its space while loading
 					}}
 				/>
 			</Paper>

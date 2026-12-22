@@ -38,7 +38,7 @@ export default function PreviewPage() {
 					fontSize: { xs: 36, sm: 48, lg: 60 },
 					justifyContent: { sm: 'center' },
 					pl: { xs: 2, sm: 0 },
-					marginTop: { xs: 17, sm: 12.5, md: 10.5, lg: 7.5, xl: 8 },
+					marginTop: 4,
 				}}
 				gutterBottom
 			>

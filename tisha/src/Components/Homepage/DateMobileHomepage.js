@@ -1,15 +1,14 @@
 import { Box, Stack, Typography } from '@mui/material';
 import React from 'react';
+import { formatEventDate } from '../../content/nextEvent';
 
-export default function DateMobileHomepage() {
+export default function DateMobileHomepage({ date }) {
 	return (
 		<div>
 			<Box
 				sx={{
 					display: { xs: 'flex', sm: 'none' },
 					height: 100,
-					width: 270,
-					paddingLeft: '1rem',
 				}}
 			>
 				<Stack
@@ -28,7 +27,7 @@ export default function DateMobileHomepage() {
 							fontSize: 35,
 						}}
 					>
-						Nov
+						{formatEventDate(date, { month: 'short' })}
 					</Typography>
 					<Typography
 						variant="h3"
@@ -41,7 +40,7 @@ export default function DateMobileHomepage() {
 							fontSize: 35,
 						}}
 					>
-						2nd
+						{formatEventDate(date, { day: 'numeric' })}
 					</Typography>
 				</Stack>
 			</Box>

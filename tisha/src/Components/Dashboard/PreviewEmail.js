@@ -2,7 +2,7 @@
 import React from 'react';
 import { Typography, Paper, Grid } from '@mui/material';
 
-const NewsletterPreviewEmail = ({ name, message, image, unsubscribeLink }) => {
+const NewsletterPreviewEmail = ({ name, message, image }) => {
 	const createMarkup = (html) => {
 		return { __html: html };
 	};
@@ -73,7 +73,7 @@ const NewsletterPreviewEmail = ({ name, message, image, unsubscribeLink }) => {
 						<br />
 						Stay connected on social media:
 						<a
-							href="https://facebook.com/example"
+							href="https://www.facebook.com/tisha.griffin.969"
 							style={{ color: '#3b5998', textDecoration: 'none' }}
 						>
 							Facebook
@@ -81,7 +81,7 @@ const NewsletterPreviewEmail = ({ name, message, image, unsubscribeLink }) => {
 						<br />
 						<br />
 						<a
-							href={unsubscribeLink}
+							href="/unsubscribe"
 							style={{ color: '#e74c3c', textDecoration: 'underline' }}
 						>
 							Unsubscribe

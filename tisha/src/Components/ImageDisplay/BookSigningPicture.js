@@ -18,13 +18,13 @@ export default function BookSigningPicture() {
 			>
 				<img
 					src="https://firebasestorage.googleapis.com/v0/b/tlgriffinbooks.appspot.com/o/BookSigning.jpeg?alt=media&token=3306b793-74c3-415a-8621-653001f2b8ec"
-					alt="Profile"
-					loading="lazy"
+					alt="T.L. Griffin signing copies of her book"
 					style={{
 						objectFit: 'cover',
 						width: '100%',
 						height: '100%',
 						maxWidth: '100%',
+						aspectRatio: '1536 / 2048',
 					}}
 				/>
 			</Box>

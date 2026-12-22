@@ -5,8 +5,10 @@ import CloseIcon from '@mui/icons-material/Close';
 
 export default function MobileSubscribeModal(props) {
     const {open,handleClose} = props;
+	// This popup opens from inside the phone menu, which jumps between its items as
+	// you type. Keep the typing here so the menu can't steal it from the form.
 	return (
-		<div>
+		<div onKeyDown={(event) => event.stopPropagation()}>
 			<Modal
 				open={open}
 				onClose={handleClose}
@@ -55,7 +57,7 @@ export default function MobileSubscribeModal(props) {
 								}}
 								gutterBottom
 							>
-								STAY CONNECT
+								STAY CONNECTED
 							</Typography>
 							<Typography
 								variant="body1"

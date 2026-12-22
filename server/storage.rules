@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// The site's images load through download links that carry their own token,
+// so they keep working while everything else is admin-only.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null && request.auth.uid == 'c51rsI0jJuSD5rXpnLMyL3BQurJ2';
+    }
+  }
+}

@@ -4,7 +4,7 @@ import React from 'react';
 export default function BuynowButton({ display }) {
 	const stripeURL = process.env.REACT_APP_STRIPE_URL;
 	const handleBuyNow = () => {
-			window.location.replace(`${stripeURL}`);
+			window.location.assign(stripeURL);
 	};
 	return (
 		<Button

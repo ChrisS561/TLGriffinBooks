@@ -1,160 +1,97 @@
 import React from 'react';
 import '../../index.css';
 import { Box, Button, Stack, Typography } from '@mui/material';
-import { EventBusy as EventBusyIcon } from '@mui/icons-material'; // Import the EventBusy icon
+import { EventBusy as EventBusyIcon } from '@mui/icons-material';
 import HomepageEventsDate from './DateHomepage';
 import MobileHomepageEvents from './MobileEventsHomepage';
-import {  useRecoilValue } from 'recoil';
-import { noUpcomingEventAtom } from '../../atoms';
-import SentimentVeryDissatisfiedIcon from '@mui/icons-material/SentimentVeryDissatisfied';
+import { getUpcomingEvent } from '../../content/nextEvent';
 
+const detailText = {
+	color: '#72320A',
+	fontFamily: 'inter',
+	letterSpacing: '1px',
+	fontSize: { sm: 25, md: 30 },
+};
 
 export default function EventsHomepage() {
-	const noUpcomingEvents = useRecoilValue(noUpcomingEventAtom);
+	const event = getUpcomingEvent();
 	return (
 		<div className="events">
-			<Box>
-				<Typography
-					sx={{ display: { xs: 'none', sm: 'flex' }, paddingBottom: 30 }}
-				/>
+			<Box sx={{ display: { xs: 'none', sm: 'block' }, paddingTop: 30 }}>
 				<Box
 					sx={{
-						display: { xs: 'none', sm: 'flex' },
+						display: 'flex',
 						flexDirection: 'column',
 						alignItems: 'center',
-						border: 'thick double #677884',
-						borderWidth: 10,
+						justifyContent: 'center',
+						border: '10px double #72320A',
 						width: '70%',
 						height: { sm: '20rem', md: '25rem' },
 						margin: '0 auto',
-						borderColor: '#72320A',
 					}}
 				>
 					<Stack
 						direction="column"
 						spacing={{ md: 1, lg: 3 }}
-						sx={{
-							display: { xs: 'none', sm: 'flex' },
-							margin: '0 auto',
-							paddingLeft: { md: 10, lg: 0 },
-						}}
+						sx={{ paddingLeft: { md: event ? 10 : 0, lg: 0 } }}
 					>
 						<Typography
 							variant="h3"
 							sx={{
-								paddingTop: { sm: '4rem', md: '6rem', lg: '5rem' },
 								color: '#72320A',
-								textTransform: 'capitalize',
 								fontWeight: 'bold',
 								fontFamily: 'inter',
 								letterSpacing: '3px',
-								fontSize: { sm: 35, md: 48, lg: 60 },
+								fontSize: { sm: 32, md: 44, lg: 56 },
 							}}
 							gutterBottom
 						>
-							{noUpcomingEvents ? (
+							{event ? (
+								'Upcoming Events'
+							) : (
 								<>
 									No Upcoming Events{' '}
-									<EventBusyIcon
-										sx={{
-											fontSize: '2rem',
-											verticalAlign: 'middle',
-											marginLeft: '0.5rem',
-										}}
-									/>
+									<EventBusyIcon sx={{ fontSize: '2rem', verticalAlign: 'middle' }} />
 								</>
-							) : (
-								'Upcoming Events'
 							)}
 						</Typography>
-						{noUpcomingEvents && (
+						{event ? (
 							<>
-								<Typography
-									variant="body1"
-									sx={{
-										color: '#72320A',
-										textTransform: 'capitalize',
-										fontFamily: 'inter',
-										letterSpacing: '1px',
-										fontSize: { sm: 25, md: 30 },
-									}}
-									gutterBottom
-								>
-									Check back later for more events!
+								<Typography variant="body1" sx={detailText} gutterBottom>
+									{event.title}
 								</Typography>
-								<SentimentVeryDissatisfiedIcon
-									sx={{
-										fontSize: 40,
-										color: '#72320A',
-										marginTop: '1rem',
-									}}
-								/>
-							</>
-						)}
-						{!noUpcomingEvents && (
-							<>
-								<Typography
-									variant="body1"
-									sx={{
-										color: '#72320A',
-										textTransform: 'capitalize',
-										fontFamily: 'inter',
-										letterSpacing: '1px',
-										fontSize: { sm: 25, md: 30 },
-									}}
-									gutterBottom
-								>
-									A Womans Worth Book Signing
+								<Typography variant="body1" sx={detailText} gutterBottom>
+									{event.city}
 								</Typography>
-								<Typography
-									variant="body1"
-									sx={{
-										color: '#72320A',
-										textTransform: 'capitalize',
-										textAlign: 'left',
-										fontFamily: 'inter',
-										letterSpacing: '1px',
-										fontSize: { sm: 25, md: 30 },
-									}}
-									gutterBottom
-								>
-									Austin, TX
-								</Typography>
-
 								<Button
 									variant="contained"
-									href="/Upcoming-Events"
+									href="/upcoming-events"
 									color="info"
 									sx={{
-										transition:
-											'box-shadow 0.3s ease, background-color 0.3s ease, color 0.3s ease',
+										transition: 'box-shadow 0.3s ease',
 										':hover': {
 											boxShadow: '0px 0px 10px rgba(0, 0, 0, 0.3)',
-											backgroundColor: '#FFBB57',
-											color: '#333',
 											animation: 'shake 0.5s',
 										},
-										display: 'block',
-										width: '100%',
-										maxWidth: '10rem',
+										maxWidth: '11rem',
 										fontFamily: 'inter',
 										fontSize: '15px',
 										letterSpacing: '2px',
-										textAlign: 'center',
 									}}
 								>
 									VIEW DETAILS
 								</Button>
 							</>
+						) : (
+							<Typography variant="body1" sx={{ ...detailText, textAlign: 'center' }}>
+								Check back later for more events!
+							</Typography>
 						)}
 					</Stack>
 				</Box>
-				{!noUpcomingEvents && <HomepageEventsDate />}
+				{event && <HomepageEventsDate date={event.date} />}
 			</Box>
-			<Box sx={{ display: { xs: 'flex', sm: 'none' } }}>
-				{' '}
-				<MobileHomepageEvents />
-			</Box>
+			<MobileHomepageEvents event={event} />
 		</div>
 	);
 }

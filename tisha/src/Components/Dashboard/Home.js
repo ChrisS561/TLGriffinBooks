@@ -10,7 +10,7 @@ const dashboardInformation = [
 		description:
 			'Firebase is used for backend services such as database and storage. Check reads and writes of the database and storage.',
 		links:
-			'https://console.firebase.google.com/u/0/project/tisha-bookwebsite/overview',
+			'https://console.firebase.google.com/u/0/project/tlgriffinbooks/overview',
 	},
 	{
 		index: 2,
@@ -24,7 +24,7 @@ const dashboardInformation = [
 		name: 'Stripe',
 		description:
 			'Stripe is a payment processing platform. Check your profits and other financial information.',
-		links: 'https://dashboard.stripe.com/test/dashboard',
+		links: 'https://dashboard.stripe.com/dashboard',
 	},
 	{
 		index: 4,

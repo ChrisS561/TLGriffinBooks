@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+	Alert,
 	Container,
 	TextField,
 	Button,
@@ -10,8 +11,9 @@ import {
 } from '@mui/material';
 import CircularProgress from '@mui/material/CircularProgress';
 import Box from '@mui/material/Box';
-import axios from 'axios';
 import PreviewEmail from './PreviewEmail';
+import { auth } from '../../Firebase/Firebase';
+import { postToApi } from '../../api';
 
 export default function Newsletter() {
 	const [name, setName] = useState('');
@@ -19,40 +21,32 @@ export default function Newsletter() {
 	const [message, setMessage] = useState('');
 	const [image, setImage] = useState('');
 	const [loading, setLoading] = useState(false);
-
-	const PostData = async () => {
-		setLoading(true);
-		axios
-			.post(
-				process.env.REACT_APP_SERVER_NEWSLETTER_API,
-				{
-					name,
-					subject,
-					message,
-					image,
-				},
-				{
-					headers: {
-						'Content-Type': 'application/json',
-					},
-				}
-			)
-			.then((response) => {
-				console.log(response.data);
-				alert('Success: Newsletter sent successfully!');
-				handleClear();
-			})
-			.catch((error) => {
-				console.error(`Post error: ${error.message}`);
-				alert('Error: Failed to send newsletter. Please try again later.');
-			})
-			.finally(() => setLoading(false));
-	};
+	const [result, setResult] = useState(null);
 
 	const handleSubmit = async (e) => {
 		e.preventDefault();
-		console.log('Form submitted:', name, subject, image, message);
-		await PostData();
+		if (!window.confirm('Send this newsletter to every subscriber now?')) return;
+		setLoading(true);
+		setResult(null);
+		try {
+			const idToken = await auth.currentUser.getIdToken();
+			const { sent, failed } = await postToApi(
+				'/newsletter',
+				{ name, subject, message, image },
+				idToken
+			);
+			setResult({
+				severity: failed ? 'warning' : 'success',
+				text: failed
+					? `Sent to ${sent} subscribers, but ${failed} emails failed. Sending again would email everyone twice.`
+					: `Newsletter sent to ${sent} subscribers.`,
+			});
+			handleClear();
+		} catch (error) {
+			setResult({ severity: 'error', text: error.message });
+		} finally {
+			setLoading(false);
+		}
 	};
 
 	const handleClear = () => {
@@ -119,7 +113,7 @@ export default function Newsletter() {
 					margin="normal"
 				/>
 				<TextareaAutosize
-					rowsmin={3}
+					minRows={3}
 					placeholder="Message"
 					value={message}
 					onChange={(e) => setMessage(e.target.value)}
@@ -133,7 +127,6 @@ export default function Newsletter() {
 							flexDirection: 'column',
 							alignItems: 'center',
 							justifyContent: 'center',
-							height: '100vh',
 						}}
 					>
 						<CircularProgress />
@@ -163,6 +156,7 @@ export default function Newsletter() {
 					</>
 				)}
 			</form>
+			{result && <Alert severity={result.severity}>{result.text}</Alert>}
 			<Typography
 				variant="h6"
 				color="primary"
@@ -172,9 +166,8 @@ export default function Newsletter() {
 			</Typography>
 			<PreviewEmail
 				name={name}
-				subject={subject}
 				message={message}
-				imageUrl={image}
+				image={image || '/Newsletter-Welcome-template.jpg'}
 			/>
 		</Container>
 	);

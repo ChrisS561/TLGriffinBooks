@@ -149,8 +149,7 @@ background-color: #E6E2DF;
 }
 
 .preview-page{ 
-  background-color: white;
-    background-image: linear-gradient(to bottom, #FFFFFF 22%, #E6E2DF 22%);
+  background-color: #E6E2DF;
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
