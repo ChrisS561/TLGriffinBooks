@@ -7,7 +7,7 @@ import { formatEventDate, useUpcomingEvent } from '../content/nextEvent';
 export default function Events() {
 	const event = useUpcomingEvent();
 	return (
-		<Layout>
+		<Layout title="Upcoming events">
 			<section className="section--top">
 				<div className="wrap split">
 					<div className="stack">

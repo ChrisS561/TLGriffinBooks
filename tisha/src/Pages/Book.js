@@ -5,7 +5,7 @@ import { BuyButton, LinkButton } from '../Components/Buttons';
 
 export default function Book() {
 	return (
-		<Layout>
+		<Layout title="A Woman’s Worth">
 			<section className="section--taupe section--top">
 				<div className="wrap split split--book">
 					<BookCover />

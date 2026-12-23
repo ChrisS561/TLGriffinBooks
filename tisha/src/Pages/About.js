@@ -5,7 +5,7 @@ import { LinkButton } from '../Components/Buttons';
 
 export default function About() {
 	return (
-		<Layout>
+		<Layout title="About the author">
 			<section className="section--top">
 				<div className="wrap split split--start">
 					<Photo name="portrait" className="photo-tall" priority />

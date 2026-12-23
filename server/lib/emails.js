@@ -145,6 +145,11 @@ function layout({ title, heading, imageUrl, body, unsubscribeUrl }) {
 </html>`;
 }
 
+// Keeps the line breaks of a plain message. The dashboard's PreviewEmail.js does the same.
+const HAS_LAYOUT_TAGS = /<(p|div|br|ul|ol|table|h[1-6]|blockquote)\b/i;
+const withLineBreaks = (message) =>
+	HAS_LAYOUT_TAGS.test(message) ? message : message.replace(/\r?\n/g, '<br>');
+
 // `message` is written by the signed-in admin and may contain HTML on purpose.
 function newsletterEmail({ name, subject, message, imageUrl, unsubscribeUrl }) {
 	return {
@@ -152,7 +157,7 @@ function newsletterEmail({ name, subject, message, imageUrl, unsubscribeUrl }) {
 		html: layout({
 			title: subject,
 			imageUrl,
-			body: paragraph(`${escapeHtml(name)},`) + paragraph(message),
+			body: paragraph(`${escapeHtml(name)},`) + paragraph(withLineBreaks(message)),
 			unsubscribeUrl,
 		}),
 	};

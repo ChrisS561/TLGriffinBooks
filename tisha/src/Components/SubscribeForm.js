@@ -1,45 +1,37 @@
 import React, { useState } from 'react';
 import { postToApi } from '../api';
+import useForm from '../useForm';
+import { email, required } from '../validation';
+import Field from './Field';
 
-const NAME_FIELDS = [
-	{ name: 'firstname', label: 'First name', type: 'text', autoComplete: 'given-name' },
-	{ name: 'lastname', label: 'Last name', type: 'text', autoComplete: 'family-name' },
-];
-const EMAIL_FIELD = { name: 'email', label: 'Email address', type: 'email', autoComplete: 'email' };
-const FIELDS = [...NAME_FIELDS, EMAIL_FIELD];
-
-// Catches typing mistakes. The server does the full check.
-const LOOKS_LIKE_EMAIL = /^\S+@\S+\.\S+$/;
+const EMPTY = { firstname: '', lastname: '', email: '' };
+const RULES = {
+	firstname: required('Please enter your first name.', 100),
+	lastname: required('Please enter your last name.', 100),
+	email,
+};
 
 export default function SubscribeForm() {
-	const [form, setForm] = useState({ firstname: '', lastname: '', email: '' });
-	const [showMissing, setShowMissing] = useState(false);
+	const { values, errors, change, validate } = useForm(EMPTY, RULES);
 	const [status, setStatus] = useState('idle');
-	const [error, setError] = useState('');
-
-	const handleInput = ({ target }) =>
-		setForm((current) => ({ ...current, [target.name]: target.value }));
+	const [failure, setFailure] = useState('');
 
 	const handleSubmit = async (event) => {
 		event.preventDefault();
-		setError('');
-
-		if (FIELDS.some(({ name }) => !form[name].trim())) {
-			setShowMissing(true);
-			setError('Please fill in all three boxes.');
-			return;
-		}
-		if (!LOOKS_LIKE_EMAIL.test(form.email.trim())) {
-			setError('Please enter a valid email address.');
-			return;
-		}
+		if (status === 'sending') return;
+		setFailure('');
+		if (!validate(event.currentTarget)) return;
 
 		setStatus('sending');
 		try {
-			await postToApi('/subscribe', form);
+			await postToApi('/subscribe', {
+				firstname: values.firstname.trim(),
+				lastname: values.lastname.trim(),
+				email: values.email.trim(),
+			});
 			setStatus('done');
-		} catch (err) {
-			setError(err.message);
+		} catch (error) {
+			setFailure(error.message);
 			setStatus('idle');
 		}
 	};
@@ -52,29 +44,28 @@ export default function SubscribeForm() {
 		);
 	}
 
-	const field = ({ name, label, type, autoComplete }) => (
-		<div className="field" key={name}>
-			<label htmlFor={name}>{label}</label>
-			<input
-				id={name}
-				name={name}
-				type={type}
-				autoComplete={autoComplete}
-				required
-				value={form[name]}
-				onChange={handleInput}
-				aria-invalid={showMissing && !form[name].trim()}
-			/>
-		</div>
+	const field = (name, label, autoComplete, type = 'text') => (
+		<Field
+			label={label}
+			name={name}
+			type={type}
+			autoComplete={autoComplete}
+			value={values[name]}
+			onChange={change}
+			error={errors[name]}
+		/>
 	);
 
 	return (
 		<form className="form" noValidate onSubmit={handleSubmit}>
-			<div className="form__names">{NAME_FIELDS.map(field)}</div>
-			{field(EMAIL_FIELD)}
-			{error && (
+			<div className="form__names">
+				{field('firstname', 'First name', 'given-name')}
+				{field('lastname', 'Last name', 'family-name')}
+			</div>
+			{field('email', 'Email address', 'email', 'email')}
+			{failure && (
 				<p className="form__error" role="alert">
-					{error}
+					{failure}
 				</p>
 			)}
 			<button className="btn" type="submit" disabled={status === 'sending'}>

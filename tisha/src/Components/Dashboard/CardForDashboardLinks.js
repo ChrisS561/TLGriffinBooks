@@ -18,7 +18,7 @@ const CardForDashboardLinks = ({ name, description, links }) => {
 			}}
 		>
 			<CardContent>
-				<Typography variant="h6" gutterBottom>
+				<Typography variant="h6" component="h4" gutterBottom>
 					{name}
 				</Typography>
 				<Typography variant="body2" color="text.secondary">
@@ -27,7 +27,7 @@ const CardForDashboardLinks = ({ name, description, links }) => {
 			</CardContent>
 			<CardActions sx={{ marginTop: 'auto', justifyContent: 'center' }}>
 				<Button href={links} size="small" color="primary">
-					Go to dashboard
+					Open {name}
 				</Button>
 			</CardActions>
 		</Card>
@@ -37,8 +37,8 @@ const CardForDashboardLinks = ({ name, description, links }) => {
 const DashboardLinks = ({ dashboardInformation }) => {
 	return (
 		<Box sx={{ mt: 4, textAlign: 'center' }}>
-			<Typography variant="h4" sx={{ mb: 2 }}>
-				QuickLinks Dashboard:
+			<Typography variant="h5" component="h3" sx={{ mb: 2 }}>
+				Quick links
 			</Typography>
 			<Grid container spacing={2}>
 				{dashboardInformation.map(({ index, name, description, links }) => (

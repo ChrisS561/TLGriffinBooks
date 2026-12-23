@@ -92,7 +92,7 @@ function setup({ records, ...resendOptions } = {}) {
 		db,
 		verifyIdToken: async (token) => {
 			if (token === 'bad') throw new Error('invalid');
-			return { uid: token };
+			return { uid: token, email: `${token}@site.test` };
 		},
 		mailer: createMailer(() => resend.client, async () => {}),
 		getConfig: () => config,
@@ -178,6 +178,49 @@ test('newsletter rejects missing fields and unsafe image links', async () => {
 	const post = (body) => api.post('/api/newsletter').set('Authorization', 'Bearer admin').send(body);
 	assert.equal((await post({ ...newsletter, subject: ' ' })).status, 400);
 	assert.equal((await post({ ...newsletter, image: 'javascript:alert(1)' })).status, 400);
+});
+
+test('newsletter fields have length limits', async () => {
+	const { api, resend } = setup({ records: people });
+	for (const [field, length] of [['name', 101], ['subject', 201], ['message', 50001]]) {
+		assert.equal((await sendNewsletter(api, { ...newsletter, [field]: 'x'.repeat(length) })).status, 400);
+	}
+	assert.equal(resend.broadcasts.length, 0);
+});
+
+test('a test newsletter goes only to the signed-in admin', async () => {
+	const { api, resend, outbox } = setup({ records: people });
+	const post = (token) => api.post('/api/newsletter/test').set('Authorization', `Bearer ${token}`).send(newsletter);
+	assert.equal((await post('stranger')).status, 403);
+	assert.deepEqual((await post('admin')).body, { success: true, to: 'admin@site.test' });
+	assert.equal(resend.broadcasts.length, 0);
+	assert.equal(resend.contacts.length, 0);
+	assert.deepEqual(outbox.map(({ to, subject }) => [to, subject]), [['admin@site.test', '[Test] News']]);
+	assert.doesNotMatch(outbox[0].html, /RESEND_UNSUBSCRIBE_URL/);
+});
+
+test('newsletter keeps line breaks in plain messages and leaves HTML layouts alone', async () => {
+	const { api, resend } = setup({ records: people });
+	await sendNewsletter(api, { ...newsletter, message: 'One\nTwo' });
+	await sendNewsletter(api, { ...newsletter, message: '<p>One</p>\n<p>Two</p>' });
+	assert.match(resend.broadcasts[0].html, /One<br>Two/);
+	assert.match(resend.broadcasts[1].html, /<p>One<\/p>\n<p>Two<\/p>/);
+});
+
+test('broken, oversized and unknown requests get a JSON answer', async () => {
+	const { api } = setup();
+	const post = (body) => api.post('/api/subscribe').set('Content-Type', 'application/json').send(body);
+	const answers = [
+		[await post('{"firstname":'), 400],
+		[await post(JSON.stringify({ firstname: 'x'.repeat(300000) })), 413],
+		[await api.get('/api/nothing-here'), 404],
+	];
+	for (const [res, status] of answers) {
+		assert.equal(res.status, status);
+		assert.equal(res.body.success, false);
+		assert.ok(res.body.error);
+		assert.equal(res.headers['x-powered-by'], undefined);
+	}
 });
 
 test('subscribe saves the person, escapes their name and sends one welcome email', async () => {

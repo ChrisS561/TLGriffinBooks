@@ -4,7 +4,8 @@ const API_URL =
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again later.';
 
-/** Sends JSON to the server. Throws an Error with a readable message on failure. */
+/** Sends JSON to the server. Throws an Error with a readable message on failure, and the
+ * server's `status` if it answered. */
 export async function postToApi(path, body, idToken) {
 	let response;
 	try {
@@ -21,7 +22,7 @@ export async function postToApi(path, body, idToken) {
 	}
 	const data = await response.json().catch(() => ({}));
 	if (!response.ok || !data.success) {
-		throw new Error(data.error || DEFAULT_ERROR);
+		throw Object.assign(new Error(data.error || DEFAULT_ERROR), { status: response.status });
 	}
 	return data;
 }

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom';
+import usePageTitle from '../usePageTitle';
 import Newsletter from './Newsletter';
 
 const PAGES = [
@@ -11,7 +12,7 @@ const PAGES = [
 
 export const CONTACT_EMAIL = 'tisha@tlgriffinbooks.com';
 
-function Header() {
+function Header({ signup }) {
 	const [open, setOpen] = useState(false);
 	const close = () => setOpen(false);
 
@@ -37,7 +38,7 @@ function Header() {
 							{label}
 						</NavLink>
 					))}
-					<Link to="#newsletter" onClick={close}>
+					<Link to={signup ? '#newsletter' : '/#newsletter'} onClick={close}>
 						Subscribe
 					</Link>
 				</nav>
@@ -70,8 +71,15 @@ function Footer() {
 	);
 }
 
-/** Header, newsletter signup and footer around every public page. */
-export default function Layout({ children }) {
+/**
+ * Header, newsletter signup and footer around every public page.
+ * `signup={false}` leaves the newsletter form out, for pages that have a form of their own.
+ */
+export default function Layout({ title, signup = true, children }) {
+	const main = useRef(null);
+	const arrivedBy = useNavigationType();
+	usePageTitle(title);
+
 	const { pathname, hash, key } = useLocation();
 
 	useEffect(() => {
@@ -80,14 +88,21 @@ export default function Layout({ children }) {
 			target.scrollIntoView();
 		} else {
 			window.scrollTo(0, 0);
+			// Screen readers start reading the new page, as they would after a normal page load.
+			if (arrivedBy !== 'POP') main.current.focus({ preventScroll: true });
 		}
-	}, [pathname, hash, key]);
+	}, [pathname, hash, key, arrivedBy]);
 
 	return (
 		<div className="site">
-			<Header />
-			<main>{children}</main>
-			<Newsletter />
+			<a className="skip-link" href="#main">
+				Skip to the page
+			</a>
+			<Header signup={signup} />
+			<main id="main" ref={main} tabIndex={-1}>
+				{children}
+			</main>
+			{signup && <Newsletter />}
 			<Footer />
 		</div>
 	);

@@ -4,7 +4,7 @@ import { LinkButton } from '../Components/Buttons';
 
 function Message({ title, children, to, action }) {
 	return (
-		<Layout>
+		<Layout title={title}>
 			<section className="section--top message">
 				<div className="wrap stack">
 					<h1>{title}</h1>

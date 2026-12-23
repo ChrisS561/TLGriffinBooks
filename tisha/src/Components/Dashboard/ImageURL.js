@@ -67,7 +67,7 @@ export default function ImageUrl() {
 	return (
 		<>
 			<Typography sx={{ mb: 2 }}>
-				Upload a picture, then copy its link into the newsletter's Image URL box.
+				Upload a picture, then copy its link into the newsletter's Image link box.
 			</Typography>
 			<UploadButton onUploaded={loadImages} existingNames={rows.map(({ name }) => name)} />
 			{error && <Alert severity="error">{error}</Alert>}

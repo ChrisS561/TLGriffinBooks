@@ -97,6 +97,45 @@ test('an unsubscribe link sends its signature, not an email address', async () =
 	mockServer(true, { success: true });
 	openPage('/unsubscribe?id=abc&token=xyz');
 	fireEvent.click(await screen.findByRole('button', { name: 'Unsubscribe' }));
-	await waitFor(() => expect(screen.getByText(/You're unsubscribed/)).toBeTruthy());
+	await waitFor(() => expect(screen.getByRole('heading', { name: /You.re unsubscribed/ })).toBeTruthy());
 	expect(lastBody()).toEqual({ id: 'abc', token: 'xyz' });
+});
+
+test('a refused unsubscribe link asks for the email, but a lost connection keeps the link', async () => {
+	global.fetch = vi.fn().mockRejectedValue(new Error('offline'));
+	openPage('/unsubscribe?id=abc&token=xyz');
+	const click = () => fireEvent.click(screen.getByRole('button', { name: 'Unsubscribe' }));
+	click();
+	await screen.findByText(/Could not reach the server/);
+	expect(screen.queryByLabelText('Email address')).toBeNull();
+	global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'Not valid.' }) });
+	click();
+	await screen.findByLabelText('Email address');
+	click();
+	expect(screen.getByText('Please enter your email address.')).toBeTruthy();
+	expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('the signup form explains each mistake and moves to the first one', () => {
+	global.fetch = vi.fn();
+	render(<SubscribeForm />);
+	fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ann' } });
+	fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'ann@example' } });
+	fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+	expect(screen.getByText('Please enter your last name.')).toBeTruthy();
+	expect(screen.getByText(/enter a full email address/)).toBeTruthy();
+	const lastName = screen.getByLabelText('Last name');
+	expect(document.activeElement).toBe(lastName);
+	expect(lastName.getAttribute('aria-invalid')).toBe('true');
+	expect(screen.getByLabelText('First name').getAttribute('aria-invalid')).toBe('false');
+	fireEvent.change(lastName, { target: { value: 'Reader' } });
+	expect(screen.queryByText('Please enter your last name.')).toBeNull();
+	expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('each page has its own title', () => {
+	openPage('/upcoming-events').unmount();
+	expect(document.title).toBe('Upcoming events | T.L. Griffin');
+	openPage('/');
+	expect(document.title).toMatch(/Author of A Woman's Worth/);
 });
