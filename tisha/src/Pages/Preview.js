@@ -11,7 +11,7 @@ const EXCERPT = [
 
 export default function Preview() {
 	return (
-		<Layout>
+		<Layout title="Preview of A Woman’s Worth">
 			<article className="wrap section--top">
 				<div className="reading stack">
 					<Link to="/a-womans-worth">Back to the book</Link>

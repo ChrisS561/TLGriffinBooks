@@ -23,6 +23,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import PeopleIcon from '@mui/icons-material/People';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from '../../Firebase/Firebase';
+import usePageTitle from '../../usePageTitle';
 import { AppBar, Drawer } from '../../Style/Styling';
 import EditEvent from './EditEvent';
 import Home from './Home';
@@ -38,6 +39,9 @@ const SCREENS = [
 	{ name: 'Subscribers', Icon: PeopleIcon, Screen: Subscribers },
 ];
 
+// Only this account may read or change anything; firestore.rules has the same id.
+const ADMIN_UID = 'c51rsI0jJuSD5rXpnLMyL3BQurJ2';
+
 const theme = createTheme({ palette: { primary: { main: '#72320A' } } });
 
 export default function Dashboard() {
@@ -47,12 +51,13 @@ export default function Dashboard() {
 	const [user, setUser] = useState(null);
 	const [error, setError] = useState('');
 	const navigate = useNavigate();
+	usePageTitle('Dashboard');
 
 	useEffect(
 		() =>
 			onAuthStateChanged(auth, (signedInUser) => {
 				setUser(signedInUser);
-				if (!signedInUser) navigate('/signin');
+				if (!signedInUser) navigate('/signin', { replace: true });
 			}),
 		[navigate]
 	);
@@ -63,7 +68,33 @@ export default function Dashboard() {
 			setError('You are still signed in. Please try signing out again.');
 		});
 
-	if (!user) return null;
+	if (!user) {
+		return (
+			<p className="loading" role="status">
+				Loading…
+			</p>
+		);
+	}
+	if (user.uid !== ADMIN_UID) {
+		return (
+			<main className="site section--top message">
+				<div className="wrap stack">
+					<h1>No access</h1>
+					<p className="lead">
+						{user.email} is signed in, but only T.L. Griffin’s account can open the dashboard.
+					</p>
+					{error && (
+						<p className="form__error" role="alert">
+							{error}
+						</p>
+					)}
+					<button type="button" className="btn" onClick={handleSignout}>
+						Sign out
+					</button>
+				</div>
+			</main>
+		);
+	}
 
 	const { Screen } = current;
 	return (

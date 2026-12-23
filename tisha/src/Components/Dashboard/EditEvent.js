@@ -2,9 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../../Firebase/Firebase';
+import useForm from '../../useForm';
+import { required } from '../../validation';
 import { EVENT_FIELDS, EVENT_PATH, formatEventDate, getUpcomingEvent } from '../../content/nextEvent';
 
 const EMPTY = Object.fromEntries(EVENT_FIELDS.map((name) => [name, '']));
+const RULES = {
+	date: (value) => {
+		if (!value) return 'Please choose a date.';
+		return getUpcomingEvent({ date: value }) ? '' : 'That date has already passed.';
+	},
+	title: required('Please enter the event name.', 150),
+	city: required('Please enter the city.', 100),
+	details: required('Please add the address and the time.', 2000),
+};
 const eventDoc = () => doc(db, ...EVENT_PATH);
 
 /** One line saying what visitors see right now. */
@@ -17,7 +28,7 @@ function describe(saved) {
 }
 
 export default function EditEvent() {
-	const [form, setForm] = useState(EMPTY);
+	const { values, errors, change, reset, validate } = useForm(EMPTY, RULES);
 	const [saved, setSaved] = useState(null);
 	const [status, setStatus] = useState('loading');
 	const [result, setResult] = useState(null);
@@ -28,7 +39,7 @@ export default function EditEvent() {
 				if (snapshot.exists()) {
 					const event = { ...EMPTY, ...snapshot.data() };
 					setSaved(event);
-					setForm(event);
+					reset(event);
 				}
 				setStatus('ready');
 			})
@@ -36,9 +47,8 @@ export default function EditEvent() {
 				console.error(error);
 				setStatus('failed');
 			});
+		// Loads once, when the screen opens.
 	}, []);
-
-	const change = ({ target }) => setForm((current) => ({ ...current, [target.name]: target.value }));
 
 	const run = async (action, success) => {
 		setStatus('saving');
@@ -55,19 +65,13 @@ export default function EditEvent() {
 
 	const save = (submitEvent) => {
 		submitEvent.preventDefault();
-		const event = Object.fromEntries(EVENT_FIELDS.map((name) => [name, form[name].trim()]));
-		if (EVENT_FIELDS.some((name) => !event[name])) {
-			setResult({ severity: 'error', text: 'Please fill in every box.' });
-			return;
-		}
-		if (!getUpcomingEvent(event)) {
-			setResult({ severity: 'error', text: 'That date has already passed.' });
-			return;
-		}
+		setResult(null);
+		if (status === 'saving' || !validate(submitEvent.currentTarget)) return;
+		const event = Object.fromEntries(EVENT_FIELDS.map((name) => [name, values[name].trim()]));
 		run(async () => {
 			await setDoc(eventDoc(), event);
 			setSaved(event);
-			setForm(event);
+			reset(event);
 		}, 'Saved. The event is on the website now.');
 	};
 
@@ -76,7 +80,7 @@ export default function EditEvent() {
 		run(async () => {
 			await deleteDoc(eventDoc());
 			setSaved(null);
-			setForm(EMPTY);
+			reset(EMPTY);
 		}, 'Removed from the website.');
 	};
 
@@ -86,6 +90,17 @@ export default function EditEvent() {
 	}
 
 	const saving = status === 'saving';
+	const field = (name, label, helperText, more) => (
+		<TextField
+			label={label}
+			name={name}
+			value={values[name]}
+			onChange={change}
+			error={Boolean(errors[name])}
+			helperText={errors[name] || helperText}
+			{...more}
+		/>
+	);
 	return (
 		<Box component="form" noValidate onSubmit={save} sx={{ maxWidth: 600 }}>
 			<Typography variant="h5" component="h2" gutterBottom>
@@ -93,25 +108,13 @@ export default function EditEvent() {
 			</Typography>
 			<Typography sx={{ mb: 2 }}>{describe(saved)}</Typography>
 			<Stack spacing={2}>
-				<TextField
-					label="Date"
-					name="date"
-					type="date"
-					value={form.date}
-					onChange={change}
-					InputLabelProps={{ shrink: true }}
-				/>
-				<TextField label="Event name" name="title" value={form.title} onChange={change} />
-				<TextField label="City" name="city" value={form.city} onChange={change} placeholder="Austin, TX" />
-				<TextField
-					label="Details"
-					name="details"
-					value={form.details}
-					onChange={change}
-					multiline
-					minRows={5}
-					helperText="Include the address and the time. Line breaks are kept."
-				/>
+				{field('date', 'Date', '', { type: 'date', InputLabelProps: { shrink: true } })}
+				{field('title', 'Event name')}
+				{field('city', 'City', '', { placeholder: 'Austin, TX' })}
+				{field('details', 'Details', 'Include the address and the time. Line breaks are kept.', {
+					multiline: true,
+					minRows: 5,
+				})}
 				{result && <Alert severity={result.severity}>{result.text}</Alert>}
 				<Stack direction="row" spacing={2}>
 					<Button type="submit" variant="contained" disabled={saving}>

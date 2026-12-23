@@ -11,6 +11,8 @@ npm run build    # writes the finished site to build/
 
 Netlify builds and publishes `main` by itself, and makes a preview for every pull request.
 
+If the site starts using a new outside service, add its address to `Content-Security-Policy` in `public/_headers`, or browsers will block it.
+
 ## Settings
 
 These live in Netlify. To run the site locally, put them in a `.env.local` file here, which git ignores. They are built into the public site, so never put a private key in one.

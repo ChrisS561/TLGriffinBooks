@@ -34,6 +34,11 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 	const users = db.collection('users');
 
 	app.set('trust proxy', 1);
+	app.disable('x-powered-by');
+	app.use((req, res, next) => {
+		res.set('X-Content-Type-Options', 'nosniff');
+		next();
+	});
 	app.use(cors({ origin: ALLOWED_ORIGINS, methods: ['GET', 'POST'] }));
 	app.use(express.json({ limit: '200kb' }));
 	app.use(express.urlencoded({ extended: false, limit: '10kb' }));
@@ -67,6 +72,7 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 		if (user.uid !== getConfig().adminUid) {
 			return res.status(403).json({ success: false, error: 'This account cannot send newsletters.' });
 		}
+		req.user = user;
 		return next();
 	};
 
@@ -94,8 +100,11 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 		const lastname = cleanText(req.body?.lastname);
 		const email = cleanText(req.body?.email).toLowerCase();
 
-		if (!firstname || !lastname || firstname.length > 100 || lastname.length > 100) {
+		if (!firstname || !lastname) {
 			return res.status(400).json({ success: false, error: 'Please enter your first and last name.' });
+		}
+		if (firstname.length > 100 || lastname.length > 100) {
+			return res.status(400).json({ success: false, error: 'Please use 100 characters or fewer for each name.' });
 		}
 		if (!isEmail(email)) {
 			return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
@@ -177,20 +186,43 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 		}
 	});
 
-	/** Sends a newsletter to every subscriber. Admin only. */
-	app.post('/api/newsletter', adminLimit, requireAdmin, async (req, res) => {
+	/** Checks the dashboard's newsletter form and puts the clean values on req.newsletter. */
+	const readNewsletter = (req, res, next) => {
 		const name = cleanText(req.body?.name);
-		const subject = cleanText(req.body?.subject);
+		const subject = cleanText(req.body?.subject).replace(/\s+/g, ' ');
 		const message = cleanText(req.body?.message);
 		const image = cleanText(req.body?.image);
+		const refuse = (error) => res.status(400).json({ success: false, error });
 
-		if (!name || !subject || !message) {
-			return res.status(400).json({ success: false, error: 'Name, subject and message are required.' });
-		}
-		if (image && !isHttpsUrl(image)) {
-			return res.status(400).json({ success: false, error: 'The image must be a link starting with https://' });
-		}
+		if (!name || !subject || !message) return refuse('Greeting, subject and message are required.');
+		if (name.length > 100) return refuse('The greeting must be 100 characters or fewer.');
+		if (subject.length > 200) return refuse('The subject must be 200 characters or fewer.');
+		if (message.length > 50000) return refuse('The message must be 50,000 characters or fewer.');
+		if (image && !isHttpsUrl(image)) return refuse('The image must be a link starting with https://');
 
+		req.newsletter = { name, subject, message, imageUrl: image || getConfig().defaultImageUrl };
+		return next();
+	};
+
+	/** Sends the newsletter to the signed-in admin only, to check it first. */
+	app.post('/api/newsletter/test', adminLimit, requireAdmin, readNewsletter, async (req, res) => {
+		const to = req.user.email;
+		if (!to) {
+			return res.status(400).json({ success: false, error: 'This account has no email address to send a test to.' });
+		}
+		try {
+			const { siteUrl, fromEmail } = getConfig();
+			const email = newsletterEmail({ ...req.newsletter, unsubscribeUrl: `${siteUrl}/unsubscribe` });
+			await mailer.sendEmail({ to, from: fromEmail, ...email, subject: `[Test] ${email.subject}` });
+			return res.json({ success: true, to });
+		} catch (error) {
+			console.error('Test newsletter failed:', error.message);
+			return res.status(502).json({ success: false, error: 'The test was not sent. Please try again later.' });
+		}
+	});
+
+	/** Sends a newsletter to every subscriber. Admin only. */
+	app.post('/api/newsletter', adminLimit, requireAdmin, readNewsletter, async (req, res) => {
 		let list;
 		try {
 			const snapshot = await users.get();
@@ -230,10 +262,7 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 				segmentId: list.segmentId,
 				from: getConfig().fromEmail,
 				...newsletterEmail({
-					name,
-					subject,
-					message,
-					imageUrl: image || getConfig().defaultImageUrl,
+					...req.newsletter,
 					unsubscribeUrl: BROADCAST_UNSUBSCRIBE_URL,
 				}),
 			});
@@ -248,6 +277,21 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 					: 'Resend did not confirm the newsletter. Check Broadcasts in Resend before trying again, so nobody gets it twice.',
 			});
 		}
+	});
+
+	app.use((req, res) => res.status(404).json({ success: false, error: 'Not found.' }));
+
+	// Without this, Express answers a broken request with an HTML page the site can't read.
+	// Express recognizes error handlers by their four parameters.
+	app.use((error, req, res, next) => {
+		if (error.type === 'entity.too.large') {
+			return res.status(413).json({ success: false, error: 'That is too long to send. Please shorten it.' });
+		}
+		if (error.status >= 400 && error.status < 500) {
+			return res.status(error.status).json({ success: false, error: 'That request could not be read.' });
+		}
+		console.error('Unexpected error:', error.message);
+		return res.status(500).json({ success: false, error: 'Something went wrong. Please try again later.' });
 	});
 
 	return app;

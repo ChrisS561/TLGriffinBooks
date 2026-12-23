@@ -1,3 +1,21 @@
 # File names in /assets change whenever their contents do, so browsers can keep them.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Limits what a page may load and who may put it in a frame. A new outside service has to be
+# added to Content-Security-Policy, or browsers will block it.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://us-central1-tlgriffinbooks.cloudfunctions.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Keeps private pages out of search results.
+/dashboard
+  X-Robots-Tag: noindex
+/signin
+  X-Robots-Tag: noindex
+/unsubscribe
+  X-Robots-Tag: noindex

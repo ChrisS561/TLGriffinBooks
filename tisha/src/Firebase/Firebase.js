@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { browserLocalPersistence, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -21,7 +21,10 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
-const auth = getAuth(app);
+// Email and password only, so the code for Google-style pop-up sign-ins is left out.
+const auth = initializeAuth(app, {
+	persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 const storage = getStorage(app);
 
 export { db, auth, storage };

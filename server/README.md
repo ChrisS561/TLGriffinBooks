@@ -27,6 +27,8 @@ Email goes through [Resend](https://resend.com).
 - **Welcome emails** are ordinary emails. The free plan allows 100 a day and 3,000 a month. Over that, the signup is still saved but no welcome email goes out, and the function log says so.
 - **Newsletters** are Resend broadcasts, which have no daily limit. The free plan allows 1,000 contacts. Before each one, the server copies the Firestore list to the "Newsletter subscribers" segment, and removes people who unsubscribed. Don't edit that segment by hand.
 
+The dashboard's "Send me a test" button uses `/api/newsletter/test`, which emails only the signed-in admin and counts as one ordinary email.
+
 The key needs Full access because the server manages contacts. Delivery results are under Broadcasts in Resend.
 
 ## Test
