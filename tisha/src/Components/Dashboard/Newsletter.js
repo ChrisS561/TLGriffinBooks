@@ -3,7 +3,7 @@ import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
 import { auth } from '../../Firebase/Firebase';
 import { postToApi } from '../../api';
 import useForm from '../../useForm';
-import { optionalHttpsUrl, required } from '../../validation';
+import { email, optionalHttpsUrl, required } from '../../validation';
 import PreviewEmail from './PreviewEmail';
 
 const EMPTY = { name: '', subject: '', image: '', message: '' };
@@ -36,14 +36,16 @@ function saveDraft(draft) {
 
 export default function Newsletter() {
 	const { values, errors, change, reset, validate } = useForm(loadDraft, RULES);
+	const [testTo, setTestTo] = useState(() => auth.currentUser?.email ?? '');
+	const [testToError, setTestToError] = useState('');
 	const [busy, setBusy] = useState(''); // '', 'test' or 'send'
 	const [result, setResult] = useState(null);
 
 	useEffect(() => saveDraft(values), [values]);
 
-	const post = async (path) => {
+	const post = async (path, body) => {
 		if (!auth.currentUser) throw new Error('Your sign-in has expired. Please sign out and sign in again.');
-		return postToApi(path, values, await auth.currentUser.getIdToken());
+		return postToApi(path, body, await auth.currentUser.getIdToken());
 	};
 
 	const run = async (kind, action) => {
@@ -60,11 +62,24 @@ export default function Newsletter() {
 
 	const sendTest = ({ currentTarget }) => {
 		setResult(null);
+		const problem = email(testTo);
+		setTestToError(problem);
 		if (!validate(currentTarget.form)) return;
+		if (problem) {
+			currentTarget.form.elements.testTo.focus();
+			return;
+		}
 		run('test', async () => {
-			const { to } = await post('/newsletter/test');
+			const { to } = await post('/newsletter/test', { ...values, to: testTo.trim() });
 			return { severity: 'success', text: `A test is on its way to ${to}. Nobody else gets it.` };
 		});
+	};
+
+	// Enter would otherwise press the form's main button, Send to everyone.
+	const sendTestOnEnter = (event) => {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		sendTest(event);
 	};
 
 	const sendToEveryone = (event) => {
@@ -73,7 +88,7 @@ export default function Newsletter() {
 		if (busy || !validate(event.currentTarget)) return;
 		if (!window.confirm('Send this newsletter to every subscriber now? This cannot be undone.')) return;
 		run('send', async () => {
-			const { sent, failed } = await post('/newsletter');
+			const { sent, failed } = await post('/newsletter', values);
 			reset(EMPTY);
 			return failed
 				? {
@@ -128,6 +143,32 @@ export default function Newsletter() {
 						multiline: true,
 						minRows: 8,
 					})}
+					<Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="flex-start">
+						<TextField
+							label="Send test to"
+							name="testTo"
+							type="email"
+							value={testTo}
+							onChange={({ target }) => {
+								setTestTo(target.value);
+								setTestToError('');
+							}}
+							error={Boolean(testToError)}
+							helperText={testToError || 'Only this address gets the test. It is not added to your subscribers.'}
+							inputProps={{ onKeyDown: sendTestOnEnter }}
+							disabled={Boolean(busy)}
+							sx={{ flex: 1, width: '100%' }}
+						/>
+						<Button
+							type="button"
+							variant="outlined"
+							onClick={sendTest}
+							disabled={Boolean(busy)}
+							sx={{ minHeight: 56, flexShrink: 0 }}
+						>
+							{busy === 'test' ? 'Sending…' : 'Send test'}
+						</Button>
+					</Stack>
 					{busy === 'send' && (
 						<Alert severity="info">
 							Preparing your newsletter. The first one can take a few minutes, so keep this page open.
@@ -135,9 +176,6 @@ export default function Newsletter() {
 					)}
 					{result && <Alert severity={result.severity}>{result.text}</Alert>}
 					<Stack direction="row" flexWrap="wrap" useFlexGap spacing={2}>
-						<Button type="button" variant="outlined" onClick={sendTest} disabled={Boolean(busy)}>
-							{busy === 'test' ? 'Sending…' : 'Send me a test'}
-						</Button>
 						<Button type="submit" variant="contained" disabled={Boolean(busy)}>
 							{busy === 'send' ? 'Sending…' : 'Send to everyone'}
 						</Button>

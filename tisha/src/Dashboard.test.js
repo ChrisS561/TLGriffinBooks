@@ -9,7 +9,7 @@ const ADMIN = 'c51rsI0jJuSD5rXpnLMyL3BQurJ2';
 const account = vi.hoisted(() => ({ uid: '' }));
 
 vi.mock('./Firebase/Firebase', () => ({
-	auth: { currentUser: { getIdToken: async () => 'token' } },
+	auth: { currentUser: { email: 'admin@example.com', getIdToken: async () => 'token' } },
 	storage: {},
 	db: {},
 }));
@@ -120,6 +120,7 @@ const writeNewsletter = () => {
 	type('Subject', 'News');
 	type('Message', 'Hello');
 };
+const lastBody = () => JSON.parse(global.fetch.mock.calls[0][1].body);
 const answer = (ok, body) => {
 	global.fetch = vi.fn().mockResolvedValue({ ok, json: async () => body });
 };
@@ -140,11 +141,19 @@ test('an unfinished newsletter is not sent', () => {
 });
 
 test('a test newsletter never uses the address that emails everyone', async () => {
-	answer(true, { success: true, to: 'reader@example.com' });
+	answer(true, { success: true, to: 'temp@example.com' });
 	openScreen('Create Newsletter');
 	writeNewsletter();
-	fireEvent.click(screen.getByRole('button', { name: 'Send me a test' }));
-	await screen.findByText(/on its way to reader@example.com/);
+	const sendTest = () => fireEvent.click(screen.getByRole('button', { name: 'Send test' }));
+	expect(screen.getByLabelText('Send test to').value).toBe('admin@example.com');
+	type('Send test to', 'temp');
+	sendTest();
+	expect(screen.getByText(/enter a full email address/)).toBeTruthy();
+	expect(global.fetch).not.toHaveBeenCalled();
+	type('Send test to', ' temp@example.com ');
+	fireEvent.keyDown(screen.getByLabelText('Send test to'), { key: 'Enter' });
+	await screen.findByText(/on its way to temp@example.com/);
+	expect(lastBody()).toEqual({ name: 'Dear Readers', subject: 'News', image: '', message: 'Hello', to: 'temp@example.com' });
 	expect(global.fetch).toHaveBeenCalledTimes(1);
 	expect(global.fetch.mock.calls[0][0]).toMatch(/\/newsletter\/test$/);
 	expect(screen.getByLabelText('Message').value).toBe('Hello');
