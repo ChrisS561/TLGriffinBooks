@@ -43,11 +43,9 @@ const Home = () => {
 				flexDirection: 'column',
 				alignItems: 'center',
 				justifyContent: 'center',
-				minHeight: '100vh',
-				padding: 2,
 			}}
 		>
-			<Typography variant="h2" gutterBottom sx={{ textAlign: 'center' }}>
+			<Typography variant="h4" component="h2" gutterBottom sx={{ textAlign: 'center' }}>
 				Welcome to Your Dashboard
 			</Typography>
 			<Typography variant="subtitle1" gutterBottom sx={{ textAlign: 'center' }}>
@@ -85,13 +83,6 @@ const Home = () => {
 				sx={{ mt: 1, textAlign: 'center' }}
 			>
 				View Stripe Profits
-			</Typography>
-			<Typography
-				variant="h6"
-				color="primary"
-				sx={{ mt: 1, textAlign: 'center' }}
-			>
-				The ability to change events information on the homepage
 			</Typography>
 
 			<Typography

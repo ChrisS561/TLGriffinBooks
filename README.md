@@ -20,7 +20,7 @@ This project is a dynamic and user-friendly website developed for our client, [T
 * Chris Smith: Email:Chrissmithjr97@gmail.com & URL: www.christopersmithjr.com
 
 # Contribution
-Issue Tracker: https://github.com/ChrisS561/Tisha-BookWebsite/issues
+Issue Tracker: https://github.com/ChrisS561/TLGriffinBooks/issues
 
 # Feedback and Contributing
 Your feedback and contributions are highly welcome. If you have any suggestions, find bugs, or want to collaborate on enhancing the website, please open an issue or submit a pull request.
@@ -29,7 +29,7 @@ We welcome contributions from the community to help improve and enhance this aut
 
 1.  *`Fork the Repository`*: Click the "Fork" button on the top right corner of this repository's page to create your own copy.
 
-2.  *`Clone the Repository`*: Clone your forked repository to your local machine using git clone https://github.com/your-username/author-books-website.git.
+2.  *`Clone the Repository`*: Clone your forked repository to your local machine using git clone https://github.com/your-username/TLGriffinBooks.git.
 
 3.  *`Create a Branch`*: Create a new branch for your contributions using a descriptive name, e.g., initials/feature/new-feature or initials/fix/bug-fix.
 
@@ -51,9 +51,14 @@ We value and appreciate your contributions to making this author's website even 
 
 If you have any questions or need assistance with the contribution process, feel free to reach out to us through the "Contact" section in this README.
 
-# Prerequisties 
-* List all the dependencies 
-* List what to install and how to install
+# Setup
+You need Node 22.12 or newer.
+
+* `tisha/` is the website and dashboard. See [its README](tisha/README.md) to run it.
+* `server/` handles signups, unsubscribing and newsletters. See [its README](server/README.md) to deploy it.
+
+# Upcoming events
+Sign in to the dashboard and open **Event**. The event shows on the site straight away, and hides itself the day after.
 
 # License
 Provide licensing agreement
