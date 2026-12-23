@@ -24,16 +24,10 @@ function fakeDb(records = {}) {
 		data: () => store.get(id),
 		ref: { delete: async () => store.delete(id) },
 	});
-	const result = (ids) => ({ empty: ids.length === 0, docs: ids.map(snapshot) });
-	const find = (value) => [...store.keys()].filter((id) => store.get(id).email === value);
 	return {
 		store,
 		collection: () => ({
-			get: async () => result([...store.keys()]),
-			where: (_field, _op, value) => ({
-				get: async () => result(find(value)),
-				limit: (n) => ({ get: async () => result(find(value).slice(0, n)) }),
-			}),
+			get: async () => ({ docs: [...store.keys()].map(snapshot) }),
 			doc: (id) => ({
 				get: async () => snapshot(id),
 				create: async (data) => {
@@ -256,6 +250,27 @@ test('subscribe saves the person, escapes their name and sends one welcome email
 	assert.equal([...store.values()][0].email, 'new@x.com');
 	assert.equal(outbox.length, 1);
 	assert.doesNotMatch(outbox[0].html, /<img src=x>/);
+});
+
+test('one address can never be saved twice', async () => {
+	const { api, store, outbox } = setup({ records: { old: { email: ' Ann@X.com' } } });
+	const add = (email) => api.post('/api/subscribe').send({ firstname: 'Ann', lastname: 'Reader', email });
+	assert.deepEqual((await add('ann@x.com')).body, { success: true });
+	assert.deepEqual([...store.keys()], ['old']);
+	const answers = await Promise.all([add('bob@x.com'), add('BOB@x.com '), add('Bob@X.com')]);
+	for (const { status, body } of answers) assert.deepEqual([status, body], [200, { success: true }]);
+	assert.equal(store.size, 2);
+	assert.equal(outbox.length, 1);
+});
+
+test('unsubscribing finds old entries saved with capitals or spaces', async () => {
+	const records = { a: { email: 'Ann@X.com' }, b: { email: ' ann@x.com ' }, c: { email: 'bob@x.com' } };
+	const typed = setup({ records });
+	assert.equal((await typed.api.post('/api/unsubscribe').send({ email: 'ann@x.com' })).status, 200);
+	assert.deepEqual([...typed.store.keys()], ['c']);
+	const linked = setup({ records });
+	await linked.api.post('/api/unsubscribe').send({ id: 'a', token: createToken('a', 'secret') });
+	assert.deepEqual([...linked.store.keys()], ['c']);
 });
 
 test('someone who unsubscribed in Resend can sign up again', async () => {

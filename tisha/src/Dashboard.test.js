@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { deleteDoc, getDoc, setDoc } from 'firebase/firestore';
+import { deleteDoc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { deleteObject, listAll, uploadBytes } from 'firebase/storage';
 import Dashboard from './Components/Dashboard/Dashboard';
 
@@ -221,4 +221,19 @@ test('removing a picture asks first, and says when it fails', async () => {
 	await screen.findByText('old.png is removed.');
 	expect(deleteObject).toHaveBeenLastCalledWith('images/old.png');
 	expect(screen.queryByRole('button', { name: 'Remove old.png' })).toBeNull();
+});
+
+test('removing a repeated subscriber says that the other entry stays', async () => {
+	const people = { a: 'ann@example.com', b: 'Ann@example.com ', c: 'bob@example.com' };
+	getDocs.mockResolvedValue({
+		docs: Object.entries(people).map(([id, email]) => ({ id, data: () => ({ email }) })),
+	});
+	const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+	openScreen('Subscribers');
+	fireEvent.click(await screen.findByRole('button', { name: 'Remove ann@example.com' }));
+	expect(confirm.mock.lastCall[0]).toMatch(/on the list 2 times/);
+	await screen.findByText('2 subscribers');
+	expect(deleteDoc).toHaveBeenCalledWith('users/a');
+	fireEvent.click(screen.getByRole('button', { name: 'Remove Ann@example.com' }));
+	expect(confirm.mock.lastCall[0]).toMatch(/^Remove Ann@example.com/);
 });

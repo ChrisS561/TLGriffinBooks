@@ -18,6 +18,8 @@ const ALLOWED_ORIGINS = [
 ];
 
 const cleanText = (value) => (typeof value === 'string' ? value.trim() : '');
+/** The one form an address is saved and compared in, so capitals and spaces never make a second entry. */
+const cleanEmail = (value) => cleanText(value).toLowerCase();
 const isHttpsUrl = (value) => URL.canParse(value) && new URL(value).protocol === 'https:';
 
 /**
@@ -105,6 +107,15 @@ function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 		});
 	};
 
+	/**
+	 * Every entry for an address. It reads the whole list, because entries from the old site may
+	 * have capitals or spaces that a database search would miss.
+	 */
+	const findSubscribers = async (email) => {
+		const { docs } = await users.get();
+		return docs.filter((doc) => cleanEmail(doc.data().email) === email);
+	};
+
 	/** Saves a subscriber and sends the welcome email. Does nothing for someone already on the list. */
 	const addSubscriber = async ({ firstname, lastname, email }) => {
 		try {
@@ -113,9 +124,9 @@ function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 			console.error('Could not update the contact in Resend:', error.message);
 		}
 
-		const existing = await users.where('email', '==', email).limit(1).get();
-		if (!existing.empty) return;
+		if ((await findSubscribers(email)).length > 0) return;
 
+		// The address decides the record's name, so two signups at the same moment can't both be saved.
 		const subscriberId = crypto.createHash('sha256').update(email).digest('hex');
 		try {
 			await users.doc(subscriberId).create({ firstname, lastname, email });
@@ -150,7 +161,7 @@ function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 	app.post('/api/subscribe', publicLimit, async (req, res, next) => {
 		const firstname = cleanText(req.body?.firstname);
 		const lastname = cleanText(req.body?.lastname);
-		const email = cleanText(req.body?.email).toLowerCase();
+		const email = cleanEmail(req.body?.email);
 
 		if (!firstname || !lastname) {
 			return res.status(400).json({ success: false, error: 'Please enter your first and last name.' });
@@ -216,7 +227,7 @@ function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 	app.post('/api/unsubscribe', publicLimit, async (req, res) => {
 		const id = cleanText(req.query.id || req.body?.id);
 		const token = cleanText(req.query.token || req.body?.token);
-		const email = cleanText(req.body?.email).toLowerCase();
+		const email = cleanEmail(req.body?.email);
 
 		try {
 			let matches;
@@ -230,15 +241,15 @@ function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 				const subscriber = await users.doc(id).get();
 				if (!subscriber.exists) return res.json({ success: true });
 				// Remove any duplicate signups for the same address too.
-				matches = await users.where('email', '==', subscriber.data().email).get();
+				matches = await findSubscribers(cleanEmail(subscriber.data().email));
 			} else {
 				if (!isEmail(email)) {
 					return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
 				}
-				matches = await users.where('email', '==', email).get();
+				matches = await findSubscribers(email);
 			}
-			const emails = new Set(matches.docs.map((doc) => cleanText(doc.data().email).toLowerCase()));
-			await Promise.all(matches.docs.map((doc) => doc.ref.delete()));
+			const emails = new Set(matches.map((doc) => cleanEmail(doc.data().email)));
+			await Promise.all(matches.map((doc) => doc.ref.delete()));
 			try {
 				await Promise.all([...emails].map((address) => mailer.removeContact(address)));
 			} catch (error) {
@@ -297,7 +308,7 @@ function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 			const snapshot = await users.get();
 			const subscribers = new Map(); // one email per address, even if signed up twice
 			snapshot.docs.forEach((doc) => {
-				const email = cleanText(doc.data().email).toLowerCase();
+				const email = cleanEmail(doc.data().email);
 				if (isEmail(email)) subscribers.set(email, [...(subscribers.get(email) || []), doc]);
 			});
 			if (subscribers.size === 0) {

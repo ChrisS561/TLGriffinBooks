@@ -44,7 +44,7 @@ export default function SubscribeForm() {
 	if (status === 'done') {
 		return (
 			<p className="lead" role="status">
-				Thank you! You're on the list.
+				Thank you! You're on the list. If you had already signed up, you’ll still get each email only once.
 			</p>
 		);
 	}
