@@ -4,7 +4,7 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { EventBusy as EventBusyIcon } from '@mui/icons-material';
 import HomepageEventsDate from './DateHomepage';
 import MobileHomepageEvents from './MobileEventsHomepage';
-import { getUpcomingEvent } from '../../content/nextEvent';
+import { useUpcomingEvent } from '../../content/nextEvent';
 
 const detailText = {
 	color: '#72320A',
@@ -14,7 +14,7 @@ const detailText = {
 };
 
 export default function EventsHomepage() {
-	const event = getUpcomingEvent();
+	const event = useUpcomingEvent();
 	return (
 		<div className="events">
 			<Box sx={{ display: { xs: 'none', sm: 'block' }, paddingTop: 30 }}>

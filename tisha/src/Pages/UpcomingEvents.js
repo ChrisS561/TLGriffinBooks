@@ -5,10 +5,10 @@ import Navbar from '../Components/Navigation/NavBar';
 import BookSigningPicture from '../Components/ImageDisplay/BookSigningPicture';
 import UpcomingEventsText from './UpcomingEventsText';
 import Footer from '../Components/Footer/Footer';
-import { getUpcomingEvent } from '../content/nextEvent';
+import { useUpcomingEvent } from '../content/nextEvent';
 
 export default function UpcomingEvents() {
-	const event = getUpcomingEvent();
+	const event = useUpcomingEvent();
 	return (
 		<Grid
 			container

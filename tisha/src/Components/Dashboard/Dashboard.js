@@ -1,338 +1,135 @@
-import * as React from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import CssBaseline from '@mui/material/CssBaseline';
-
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Toolbar from '@mui/material/Toolbar';
-import List from '@mui/material/List';
-import Typography from '@mui/material/Typography';
+import CssBaseline from '@mui/material/CssBaseline';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
-import MenuIcon from '@mui/icons-material/Menu';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
-import Button from '@mui/material/Button';
-import { getAuth, onAuthStateChanged, signOut } from 'firebase/auth';
-import { useNavigate } from 'react-router';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import EventIcon from '@mui/icons-material/Event';
+import HomeIcon from '@mui/icons-material/Home';
+import ImageIcon from '@mui/icons-material/Image';
+import LogoutIcon from '@mui/icons-material/Logout';
+import MailIcon from '@mui/icons-material/MailOutline';
+import MenuIcon from '@mui/icons-material/Menu';
+import PeopleIcon from '@mui/icons-material/People';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth } from '../../Firebase/Firebase';
+import { AppBar, Drawer } from '../../Style/Styling';
+import EditEvent from './EditEvent';
+import Home from './Home';
+import ImageUrl from './ImageURL';
 import Newsletter from './Newsletter';
 import Subscribers from './Subscribers';
-import Home from './Home';
-import ImageUrl from './ImageURL'; // Assuming you have the ImageURL component
-import { AppBar, Drawer } from '../../Style/Styling';
-import { Link } from 'react-router-dom';
 
-// Main Dashboard Component
+const SCREENS = [
+	{ name: 'Home', Icon: HomeIcon, Screen: Home },
+	{ name: 'Create Newsletter', Icon: MailIcon, Screen: Newsletter },
+	{ name: 'Event', Icon: EventIcon, Screen: EditEvent },
+	{ name: 'Images', Icon: ImageIcon, Screen: ImageUrl },
+	{ name: 'Subscribers', Icon: PeopleIcon, Screen: Subscribers },
+];
+
+const theme = createTheme({ palette: { primary: { main: '#72320A' } } });
+
 export default function Dashboard() {
-	const [open, setOpen] = React.useState(true);
-	const [showNewsletter, setShowNewsletter] = React.useState(false);
-	const [showSubscribers, setSubscribers] = React.useState(false);
-	const [showSubscriberData, setShowSubscriberData] = React.useState(false);
-	const [showImageURLData, setShowImageURLData] = React.useState(false);
-	const [showHome, setShowHome] = React.useState(true);
-	const [showImagesURL, setShowImagesURL] = React.useState(false);
-	const [user, setUser] = React.useState(null);
-	const defaultTheme = createTheme();
-	const auth = getAuth();
+	const isPhone = useMediaQuery('(max-width:599.95px)', { noSsr: true });
+	const [open, setOpen] = useState(!isPhone);
+	const [current, setCurrent] = useState(SCREENS[0]);
+	const [user, setUser] = useState(null);
+	const [error, setError] = useState('');
 	const navigate = useNavigate();
 
-	// Toggle Drawer
-	const toggleDrawer = () => {
-		setOpen(!open);
-	};
+	useEffect(
+		() =>
+			onAuthStateChanged(auth, (signedInUser) => {
+				setUser(signedInUser);
+				if (!signedInUser) navigate('/signin');
+			}),
+		[navigate]
+	);
 
-	// Handle Create Newsletter Click
-	const handleCreateNewsletterClick = () => {
-		setShowNewsletter(true);
-		setSubscribers(false);
-		setShowSubscriberData(false);
-		setShowHome(false);
-		setShowImagesURL(false);
-	};
-
-	const handleShowSubscribers = () => {
-		setSubscribers(true);
-		setShowNewsletter(false);
-		setShowSubscriberData(true);
-		setShowHome(false);
-		setShowImagesURL(false);
-	};
-
-	const handleSubscriberShowData = () => {
-		setSubscribers(false);
-		setShowNewsletter(false);
-		setShowSubscriberData(true);
-		setShowHome(false);
-		setShowImagesURL(false);
-	};
-
-	const handleSubscriberCloseData = () => {
-		setSubscribers(false);
-		setShowNewsletter(false);
-		setShowSubscriberData(true);
-		setShowHome(false);
-		setShowImagesURL(false);
-	};
-
-	const handleShowHome = () => {
-		setSubscribers(false);
-		setShowNewsletter(false);
-		setShowSubscriberData(false);
-		setShowImagesURL(false);
-		setShowHome(true);
-	};
-
-	const handleShowImagesURL = () => {
-		setSubscribers(false);
-		setShowNewsletter(false);
-		setShowSubscriberData(false);
-		setShowHome(false);
-		setShowImagesURL(true);
-		setShowImageURLData(false);
-	};
-
-	const handleImageUrlShowData = () => {
-		setSubscribers(false);
-		setShowNewsletter(false);
-		setShowSubscriberData(false);
-		setShowHome(false);
-		setShowImagesURL(true);
-		setShowImageURLData(true);
-	};
-
-	const handleImageUrlCloseData = () => {
-		setShowImagesURL(false);
-		setShowImageURLData(false);
-		setShowImagesURL(true);
-	};
-
-	// Handle Signout
-	const handleSignout = () => {
-		signOut(auth)
-			.then(() => {
-				navigate('/');
-			})
-			.catch((error) => {
-				console.error('There was an error: ', error.message);
-			});
-	};
-
-	// Effect for checking authentication state
-	React.useEffect(() => {
-		const unsubscribe = onAuthStateChanged(auth, (user) => {
-			if (user) {
-				setUser(user);
-			} else {
-				setUser(null);
-				navigate('/');
-			}
+	const handleSignout = () =>
+		signOut(auth).catch((err) => {
+			console.error(err);
+			setError('You are still signed in. Please try signing out again.');
 		});
 
-		return () => {
-			// Unsubscribe from the listener when the component is unmounted
-			unsubscribe();
-		};
-	}, [auth, navigate]);
+	if (!user) return null;
 
-	// If the user is not authenticated, render nothing
-	if (!user) {
-		return null;
-	}
-
+	const { Screen } = current;
 	return (
-		<ThemeProvider theme={defaultTheme}>
+		<ThemeProvider theme={theme}>
 			<Box sx={{ display: 'flex' }}>
 				<CssBaseline />
 				<AppBar position="absolute" open={open}>
-					<Toolbar sx={{ pr: '24px' }}>
-						<IconButton
-							edge="start"
-							color="inherit"
-							aria-label="open drawer"
-							onClick={toggleDrawer}
-							sx={{
-								marginRight: '36px',
-								...(open && { display: 'none' }),
-							}}
-						>
-							<MenuIcon />
-						</IconButton>
-						<Typography
-							component="h1"
-							variant="h6"
-							color="inherit"
-							noWrap
-							sx={{ flexGrow: 1 }}
-						>
-							Dashboard
+					<Toolbar>
+						{!open && (
+							<IconButton
+								edge="start"
+								color="inherit"
+								aria-label="Open menu"
+								onClick={() => setOpen(true)}
+								sx={{ mr: 3 }}
+							>
+								<MenuIcon />
+							</IconButton>
+						)}
+						<Typography component="h1" variant="h6" color="inherit" noWrap>
+							{current.name}
 						</Typography>
 					</Toolbar>
 				</AppBar>
 				<Drawer variant="permanent" open={open}>
-					<Toolbar
-						sx={{
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'flex-end',
-							px: [1],
-						}}
-					>
-						<IconButton onClick={toggleDrawer}>
+					<Toolbar sx={{ justifyContent: 'flex-end', px: [1] }}>
+						<IconButton aria-label="Close menu" onClick={() => setOpen(false)}>
 							<ChevronLeftIcon />
 						</IconButton>
 					</Toolbar>
 					<Divider />
-					<List component="nav">
-						<ListItemButton
-							sx={{
-								padding: '5px',
-								borderRadius: '8px',
-								color: 'Black',
-							}}
-						>
-							<Link
-								color="inherit"
-								style={{ textDecoration: 'none' }}
-								onClick={handleShowHome}
+					<List component="nav" aria-label="Dashboard">
+						{SCREENS.map((screen) => (
+							<ListItemButton
+								key={screen.name}
+								selected={screen === current}
+								aria-label={screen.name}
+								onClick={() => {
+									setCurrent(screen);
+									if (isPhone) setOpen(false);
+								}}
 							>
-								<Typography variant="subtitle2">Home</Typography>
-							</Link>
-						</ListItemButton>
+								<ListItemIcon>
+									<screen.Icon />
+								</ListItemIcon>
+								<ListItemText primary={screen.name} />
+							</ListItemButton>
+						))}
 						<Divider sx={{ my: 1 }} />
-						<ListItemButton
-							sx={{
-								padding: '5px',
-								borderRadius: '8px',
-								color: 'Black',
-							}}
-						>
-							<Link
-								color="inherit"
-								style={{ textDecoration: 'none' }}
-								onClick={handleCreateNewsletterClick}
-							>
-								<Typography variant="subtitle2">Create Newsletter</Typography>
-							</Link>
-						</ListItemButton>
-						<Divider sx={{ my: 1 }} />
-						<ListItemButton
-							sx={{
-								padding: '5px',
-								borderRadius: '8px',
-								color: 'Black',
-							}}
-						>
-							<Link
-								color="inherit"
-								style={{ textDecoration: 'none' }}
-								onClick={handleShowImagesURL}
-							>
-								<Typography variant="subtitle2">Images URL's</Typography>
-							</Link>
-						</ListItemButton>
-						<Divider sx={{ my: 1 }} />
-						<ListItemButton
-							sx={{
-								padding: '5px',
-								borderRadius: '8px',
-								color: 'Black',
-							}}
-						>
-							<Link
-								color="inherit"
-								style={{ textDecoration: 'none' }}
-								onClick={handleSubscriberShowData}
-							>
-								<Typography variant="subtitle2">Subscribers</Typography>
-							</Link>
-						</ListItemButton>
-						<Divider sx={{ my: 1 }} />
-						<ListItemButton
-							sx={{
-								padding: '5px',
-								borderRadius: '8px',
-								color: 'Black',
-							}}
-						>
-							<Link
-								color="inherit"
-								style={{ textDecoration: 'none' }}
-								onClick={handleSignout}
-							>
-								<Typography variant="subtitle2">Signout</Typography>
-							</Link>
+						<ListItemButton aria-label="Sign out" onClick={handleSignout}>
+							<ListItemIcon>
+								<LogoutIcon />
+							</ListItemIcon>
+							<ListItemText primary="Sign out" />
 						</ListItemButton>
 					</List>
 				</Drawer>
 				<Box
 					component="main"
-					sx={{
-						backgroundColor: (theme) =>
-							theme.palette.mode === 'light'
-								? theme.palette.grey[100]
-								: theme.palette.grey[900],
-						flexGrow: 1,
-						height: '100vh',
-						overflow: 'auto',
-					}}
+					sx={{ backgroundColor: 'grey.100', flexGrow: 1, height: '100vh', overflow: 'auto', minWidth: 0 }}
 				>
 					<Toolbar />
-					{showHome && <Home />}
-					{showNewsletter && <Newsletter />}
-					{showSubscriberData ? (
-						<Box
-							sx={{
-								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								textAlign: 'center',
-							}}
-						>
-							<Button onClick={handleShowSubscribers}>Show Data</Button>
-							<Button onClick={handleSubscriberCloseData}>Close Data</Button>
-							<Typography
-								sx={{
-									color: 'red',
-									fontStyle: 'italic',
-									textAlign: 'center',
-								}}
-							>
-								Caution: Retrieving document data incurs database reads.
-								Exercise caution when accessing documents frequently to optimize
-								performance and minimize resource usage.
-							</Typography>
-						</Box>
-					) : null}
-					{showSubscribers && <Subscribers />}
-					{showImagesURL && (
-						<Box
-							sx={{
-								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								textAlign: 'center',
-							}}
-						>
-							<Button onClick={handleImageUrlShowData}>
-								Show Image URL Data
-							</Button>
-							<Button onClick={handleImageUrlCloseData}>
-								Close Image URL Data
-							</Button>
-							<Typography
-								sx={{
-									color: 'red',
-									fontStyle: 'italic',
-									textAlign: 'center',
-								}}
-							>
-								Caution: Each data retrieval operation may lead to additional
-								database reads, potentially affecting performance. Exercise
-								prudence when fetching data to optimize resource usage and
-								enhance application responsiveness.
-							</Typography>
-							{showImageURLData && <ImageUrl />}
-						</Box>
-					)}
+					<Box sx={{ p: { xs: 2, sm: 3 } }}>
+						{error && <Alert severity="error">{error}</Alert>}
+						<Screen />
+					</Box>
 				</Box>
 			</Box>
 		</ThemeProvider>

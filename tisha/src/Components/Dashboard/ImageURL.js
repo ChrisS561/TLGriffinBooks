@@ -1,26 +1,45 @@
-import * as React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { DataGrid } from '@mui/x-data-grid';
-import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import { ref, listAll, getDownloadURL } from 'firebase/storage';
-import UploadButton from './UploadButton';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
+import { getDownloadURL, listAll, ref } from 'firebase/storage';
 import { storage } from '../../Firebase/Firebase';
+import UploadButton from './UploadButton';
 
-
+function CopyButton({ url }) {
+	const [label, setLabel] = useState('Copy link');
+	const copy = () =>
+		navigator.clipboard.writeText(url).then(
+			() => setLabel('Copied'),
+			() => setLabel('Could not copy')
+		);
+	return (
+		<Button size="small" onClick={copy}>
+			{label}
+		</Button>
+	);
+}
 
 const columns = [
-	{ field: 'id', headerName: 'ID', width: 200 },
-	{ field: 'name', headerName: 'Name', width: 400 },
-	{ field: 'url', headerName: 'URL', width: 2000 },
+	{ field: 'name', headerName: 'Name', width: 280 },
+	{
+		field: 'copy',
+		headerName: 'Link',
+		width: 150,
+		sortable: false,
+		renderCell: ({ row }) => <CopyButton url={row.url} />,
+	},
+	{ field: 'url', headerName: 'Address', flex: 1, minWidth: 300 },
 ];
 
-export default function ImageUrl(props) {
-	const [rows, setRows] = React.useState([]);
-	const [loading, setLoading] = React.useState(true);
-	const [error, setError] = React.useState('');
+export default function ImageUrl() {
+	const [rows, setRows] = useState([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState('');
 
-	const getData = React.useCallback(async () => {
+	const loadImages = useCallback(async () => {
 		try {
 			const { items } = await listAll(ref(storage, process.env.REACT_APP_FIREBASE_STORAGE_PATH));
 			setRows(
@@ -41,33 +60,20 @@ export default function ImageUrl(props) {
 		}
 	}, []);
 
-	React.useEffect(() => {
-		getData();
-	}, [getData]);
+	useEffect(() => {
+		loadImages();
+	}, [loadImages]);
 
-	return loading ? (
-		<Box
-			sx={{
-				display: 'flex',
-				justifyContent: 'center',
-				alignItems: 'center',
-				height: '100vh',
-			}}
-		>
-			<CircularProgress size={100} />
-		</Box>
-	) : (
+	return (
 		<>
-		<UploadButton onUploaded={getData} />
+			<Typography sx={{ mb: 2 }}>
+				Upload a picture, then copy its link into the newsletter's Image URL box.
+			</Typography>
+			<UploadButton onUploaded={loadImages} existingNames={rows.map(({ name }) => name)} />
 			{error && <Alert severity="error">{error}</Alert>}
-			<div style={{ height: '100vh', width: '100%' }}>
-				<DataGrid
-					rows={rows}
-					columns={columns}
-					pageSize={10}
-					checkboxSelection
-				/>
-			</div>
+			<Box sx={{ height: 640, mt: 2, backgroundColor: 'white' }}>
+				<DataGrid rows={rows} columns={columns} loading={loading} disableRowSelectionOnClick />
+			</Box>
 		</>
 	);
 }

@@ -1,71 +1,50 @@
 import React, { useState } from 'react';
-import { storage } from '../../Firebase/Firebase';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import { ref, uploadBytes } from 'firebase/storage';
-import Typography from '@mui/material/Typography';
+import { storage } from '../../Firebase/Firebase';
 
-export default function UploadButton({ onUploaded }) {
-	const [selectedFile, setSelectedFile] = useState(null);
-	const [isSelected, setIsSelected] = useState(false);
-	const [message, setMessage] = useState('');
+export default function UploadButton({ onUploaded, existingNames }) {
+	const [uploading, setUploading] = useState(false);
+	const [result, setResult] = useState(null);
 
-	const changeHandler = (event) => {
-		setSelectedFile(event.target.files[0] || null);
-		setIsSelected(event.target.files.length > 0);
-	};
+	const upload = async ({ target }) => {
+		const [file] = target.files;
+		target.value = ''; // so the same file can be picked again
+		if (!file) return;
+		if (
+			existingNames.includes(file.name) &&
+			!window.confirm(`Replace the picture already called "${file.name}"? The old one can't be brought back.`)
+		) {
+			return;
+		}
 
-	const handleSubmission = () => {
-		if (selectedFile === null) return;
-		const imageRef = ref(
-			storage,
-			[process.env.REACT_APP_FIREBASE_STORAGE_PATH, selectedFile.name].filter(Boolean).join('/')
-		);
-		uploadBytes(imageRef, selectedFile)
-			.then(() => {
-				setMessage('Image uploaded');
-				onUploaded();
-			})
-			.catch((e) => {
-				setMessage(`There was an error: ${e.message}`);
-			});
+		setUploading(true);
+		setResult(null);
+		try {
+			const path = [process.env.REACT_APP_FIREBASE_STORAGE_PATH, file.name].filter(Boolean).join('/');
+			await uploadBytes(ref(storage, path), file);
+			setResult({ severity: 'success', text: `${file.name} is uploaded.` });
+			onUploaded();
+		} catch (error) {
+			console.error(error);
+			setResult({ severity: 'error', text: `${file.name} did not upload. Please try again.` });
+		} finally {
+			setUploading(false);
+		}
 	};
 
 	return (
-		<div>
-			<input type="file" name="file" onChange={changeHandler} />
-
-			{isSelected ? (
-				<div>
-					<Typography variant="subtitle1">
-						Filename: {selectedFile.name}
-					</Typography>
-					<Typography variant="subtitle1">
-						Filetype: {selectedFile.type}
-					</Typography>
-					<Typography variant="subtitle1">
-						Size in bytes: {selectedFile.size}
-					</Typography>
-					<Typography variant="subtitle1">
-						lastModifiedDate:{' '}
-						{selectedFile.lastModifiedDate.toLocaleDateString()}
-					</Typography>
-				</div>
-			) : (
-				<Typography variant="subtitle1">
-					Select a file to show details
-				</Typography>
+		<>
+			<Button component="label" variant="contained" disabled={uploading}>
+				{uploading ? 'Uploading…' : 'Upload a picture'}
+				<input type="file" accept="image/*" hidden onChange={upload} />
+			</Button>
+			{result && (
+				<Alert severity={result.severity} sx={{ mt: 2 }}>
+					{result.text}
+				</Alert>
 			)}
-
-			<div>
-				<button variant="contained" color="primary" onClick={handleSubmission}>
-					Submit
-				</button>
-				<Typography
-					variant="body1"
-					style={{ marginTop: '10px', color: 'green' }}
-				>
-					{message}
-				</Typography>
-			</div>
-		</div>
+		</>
 	);
 }
