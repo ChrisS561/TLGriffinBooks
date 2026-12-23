@@ -25,6 +25,11 @@ export function getUpcomingEvent(candidate = event, now = new Date()) {
 	return candidate && endOfDay(candidate.date) >= now ? candidate : null;
 }
 
+/** The next event, or null when there is none. Pages read events only through this. */
+export function useUpcomingEvent() {
+	return getUpcomingEvent();
+}
+
 export function formatEventDate(date, options) {
 	return new Intl.DateTimeFormat('en-US', options).format(endOfDay(date));
 }
