@@ -8,18 +8,27 @@ Needs Node 22 and the [Firebase CLI](https://firebase.google.com/docs/cli), sign
 
 ```
 npm ci
-firebase functions:secrets:set SENDGRID_API_KEY     # paste the new SendGrid key
+firebase functions:secrets:set RESEND_API_KEY       # paste the Resend key (Full access)
 firebase functions:secrets:set UNSUBSCRIBE_SECRET   # paste the output of: openssl rand -hex 32
 firebase deploy --only functions
 ```
 
-The first deploy asks for `FROM_EMAIL`. It must be a sender verified in SendGrid.
+The first deploy asks for `FROM_EMAIL`. It must be an address on a domain verified in Resend.
 The address used before is shown by `firebase functions:config:get client.email_address`.
 
 Keep `UNSUBSCRIBE_SECRET` the same afterwards. Changing it breaks the unsubscribe links in emails already sent.
 
 `firestore.rules` and `storage.rules` match what is live. Deploy changes to them with `firebase deploy --only firestore:rules,storage`.
 
+## Email
+
+Email goes through [Resend](https://resend.com).
+
+- **Welcome emails** are ordinary emails. The free plan allows 100 a day and 3,000 a month. Over that, the signup is still saved but no welcome email goes out, and the function log says so.
+- **Newsletters** are Resend broadcasts, which have no daily limit. The free plan allows 1,000 contacts. Before each one, the server copies the Firestore list to the "Newsletter subscribers" segment, and removes people who unsubscribed. Don't edit that segment by hand.
+
+The key needs Full access because the server manages contacts. Delivery results are under Broadcasts in Resend.
+
 ## Test
 
-`npm test` runs without Firebase or SendGrid, and sends no email.
+`npm test` runs without Firebase or Resend, and sends no email.

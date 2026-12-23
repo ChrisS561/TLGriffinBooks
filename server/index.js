@@ -3,14 +3,15 @@ const { defineSecret, defineString } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
-const sgMail = require('@sendgrid/mail');
+const { Resend } = require('resend');
 const { createApp } = require('./app');
+const { createMailer } = require('./lib/mailer');
 
 // Secrets live in Google Secret Manager, never in this repository.
-const sendgridApiKey = defineSecret('SENDGRID_API_KEY');
+const resendApiKey = defineSecret('RESEND_API_KEY');
 const unsubscribeSecret = defineSecret('UNSUBSCRIBE_SECRET');
 
-// No default on purpose: this must be a sender verified in SendGrid.
+// No default on purpose: this must be an address on a domain verified in Resend.
 const fromEmail = defineString('FROM_EMAIL');
 const siteUrl = defineString('SITE_URL', { default: 'https://tlgriffinbooks.com' });
 const defaultImageUrl = defineString('DEFAULT_IMAGE_URL', {
@@ -24,10 +25,7 @@ initializeApp();
 const app = createApp({
 	db: getFirestore(),
 	verifyIdToken: (idToken) => getAuth().verifyIdToken(idToken),
-	sendEmail: (message) => {
-		sgMail.setApiKey(sendgridApiKey.value().trim());
-		return sgMail.send(message);
-	},
+	mailer: createMailer(() => new Resend(resendApiKey.value().trim())),
 	getConfig: () => ({
 		adminUid: adminUid.value(),
 		apiUrl: `https://us-central1-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/api`,
@@ -40,7 +38,7 @@ const app = createApp({
 
 exports.api = functions
 	.runWith({
-		secrets: [sendgridApiKey, unsubscribeSecret],
+		secrets: [resendApiKey, unsubscribeSecret],
 		timeoutSeconds: 300,
 		maxInstances: 5,
 	})

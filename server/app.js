@@ -7,7 +7,8 @@ const { createToken, isValidToken } = require('./lib/unsubscribeToken');
 
 const EMAIL_PATTERN = /^[^\s@<>"',;]+@[^\s@<>"',;.]+(\.[^\s@<>"',;.]+)+$/;
 const isEmail = (value) => value.length <= 254 && EMAIL_PATTERN.test(value);
-const SEND_BATCH_SIZE = 25;
+// Resend replaces this with a personal link for each reader.
+const BROADCAST_UNSUBSCRIBE_URL = '{{{RESEND_UNSUBSCRIBE_URL}}}';
 
 const ALLOWED_ORIGINS = [
 	/^https:\/\/(www\.)?tlgriffinbooks\.com$/,
@@ -20,15 +21,15 @@ const isHttpsUrl = (value) => URL.canParse(value) && new URL(value).protocol ===
 
 /**
  * Builds the API. Everything it talks to is passed in, so tests can run
- * without Firebase or SendGrid.
+ * without Firebase or Resend.
  *
  * @param {object} deps
  * @param {object} deps.db Firestore instance.
  * @param {(idToken: string) => Promise<{uid: string}>} deps.verifyIdToken
- * @param {(message: object) => Promise<unknown>} deps.sendEmail
+ * @param {object} deps.mailer See lib/mailer.js.
  * @param {() => object} deps.getConfig Read per request: secrets do not exist at load time.
  */
-function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
+function createApp({ db, verifyIdToken, mailer, getConfig }) {
 	const app = express();
 	const users = db.collection('users');
 
@@ -75,7 +76,7 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 			id: subscriberId,
 			token: createToken(subscriberId, config.unsubscribeSecret),
 		});
-		return sendEmail({
+		return mailer.sendEmail({
 			to,
 			from: config.fromEmail,
 			...buildEmail(`${config.siteUrl}/unsubscribe?${query}`),
@@ -101,6 +102,12 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 		}
 
 		try {
+			try {
+				await mailer.resubscribe(email);
+			} catch (error) {
+				console.error('Could not update the contact in Resend:', error.message);
+			}
+
 			const existing = await users.where('email', '==', email).limit(1).get();
 			// Same answer either way, so the form can't be used to find out who subscribes.
 			if (!existing.empty) return res.json({ success: true });
@@ -155,7 +162,14 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 				}
 				matches = await users.where('email', '==', email).get();
 			}
+			const emails = new Set(matches.docs.map((doc) => cleanText(doc.data().email).toLowerCase()));
 			await Promise.all(matches.docs.map((doc) => doc.ref.delete()));
+			try {
+				await Promise.all([...emails].map((address) => mailer.removeContact(address)));
+			} catch (error) {
+				// Already off our list, so the next newsletter's sync removes them before sending.
+				console.error('Could not remove the contact from Resend:', error.message);
+			}
 			return res.json({ success: true });
 		} catch (error) {
 			console.error('Unsubscribe failed:', error.message);
@@ -177,44 +191,62 @@ function createApp({ db, verifyIdToken, sendEmail, getConfig }) {
 			return res.status(400).json({ success: false, error: 'The image must be a link starting with https://' });
 		}
 
+		let list;
 		try {
-			const imageUrl = image || getConfig().defaultImageUrl;
 			const snapshot = await users.get();
-			const recipients = new Map(); // one email per address, even if signed up twice
+			const subscribers = new Map(); // one email per address, even if signed up twice
 			snapshot.docs.forEach((doc) => {
 				const email = cleanText(doc.data().email).toLowerCase();
-				if (isEmail(email)) recipients.set(email, doc.id);
+				if (isEmail(email)) subscribers.set(email, [...(subscribers.get(email) || []), doc]);
 			});
-
-			const queue = [...recipients];
-			let sent = 0;
-			let failed = 0;
-			for (let i = 0; i < queue.length; i += SEND_BATCH_SIZE) {
-				const results = await Promise.allSettled(
-					queue.slice(i, i + SEND_BATCH_SIZE).map(([email, id]) =>
-						send(email, id, (unsubscribeUrl) =>
-							newsletterEmail({ name, subject, message, imageUrl, unsubscribeUrl })
-						)
-					)
-				);
-				results.forEach((result) => {
-					if (result.status === 'fulfilled') {
-						sent += 1;
-					} else {
-						failed += 1;
-						console.error('Newsletter email failed:', result.reason?.message);
-					}
-				});
+			if (subscribers.size === 0) {
+				return res.status(502).json({ success: false, sent: 0, failed: 0, error: 'There are no subscribers yet.' });
 			}
 
-			if (sent === 0) {
-				const error = failed ? 'None of the emails could be sent. Check SendGrid.' : 'There are no subscribers yet.';
-				return res.status(502).json({ success: false, sent, failed, error });
-			}
-			return res.json({ success: true, sent, failed });
+			list = await mailer.syncContacts([...subscribers.keys()]);
+			// These people used the unsubscribe link in an earlier newsletter.
+			await Promise.all(
+				list.unsubscribed.flatMap((email) => subscribers.get(email) || []).map((doc) => doc.ref.delete())
+			);
+		} catch (error) {
+			console.error('Newsletter not sent, preparing the list failed:', error.message);
+			return res.status(502).json({
+				success: false,
+				error: 'The newsletter was not sent, because the subscriber list could not be prepared in Resend. It is safe to try again.',
+			});
+		}
+
+		const failed = list.skipped.length;
+		if (failed) console.error(`Resend did not accept ${failed} subscriber addresses.`);
+		if (list.ready === 0) {
+			const error = failed
+				? 'The newsletter was not sent. Resend did not accept any of the addresses.'
+				: 'There are no subscribers yet.';
+			return res.status(502).json({ success: false, sent: 0, failed, error });
+		}
+
+		try {
+			await mailer.sendBroadcast({
+				segmentId: list.segmentId,
+				from: getConfig().fromEmail,
+				...newsletterEmail({
+					name,
+					subject,
+					message,
+					imageUrl: image || getConfig().defaultImageUrl,
+					unsubscribeUrl: BROADCAST_UNSUBSCRIBE_URL,
+				}),
+			});
+			return res.json({ success: true, sent: list.ready, failed });
 		} catch (error) {
 			console.error('Newsletter failed:', error.message);
-			return res.status(500).json({ success: false, error: 'The newsletter could not be sent.' });
+			const refused = error.statusCode >= 400 && error.statusCode < 500;
+			return res.status(502).json({
+				success: false,
+				error: refused
+					? 'Resend refused the newsletter, so nobody was emailed. Check your Resend account.'
+					: 'Resend did not confirm the newsletter. Check Broadcasts in Resend before trying again, so nobody gets it twice.',
+			});
 		}
 	});
 
