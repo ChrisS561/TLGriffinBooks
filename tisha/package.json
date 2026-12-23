@@ -3,63 +3,37 @@
 	"version": "0.1.0",
 	"private": true,
 	"dependencies": {
-		"@auth0/auth0-react": "^2.2.1",
 		"@emotion/react": "^11.11.1",
 		"@emotion/styled": "^11.11.0",
 		"@fontsource/inter": "^5.0.8",
 		"@fontsource/playfair-display": "^5.0.12",
-		"@fontsource/roboto": "^5.0.8",
 		"@mui/icons-material": "^5.14.8",
 		"@mui/material": "^5.14.20",
-		"@mui/styled-engine-sc": "^5.14.8",
 		"@mui/x-data-grid": "^6.18.3",
-		"@testing-library/jest-dom": "^5.17.0",
-		"@testing-library/react": "^13.4.0",
-		"@testing-library/user-event": "^13.5.0",
-		"animate.css": "^4.1.1",
-		"auth0-js": "^9.22.1",
-		"crypto-browserify": "^3.12.0",
 		"firebase": "^10.7.0",
-		"material-ui-popup-state": "^5.0.9",
-		"netlify-plugin-html-validate": "^1.1.1",
 		"react": "^18.2.0",
 		"react-dom": "^18.2.0",
 		"react-router": "^6.15.0",
 		"react-router-dom": "^6.15.0",
-		"react-scripts": "5.0.1",
-		"styled-components": "^5.3.11",
-		"validator": "^13.11.0",
-		"web-vitals": "^2.1.4"
+		"validator": "^13.11.0"
 	},
 	"scripts": {
-		"start": "react-scripts start",
-		"build": "react-scripts build",
-		"test": "react-scripts test",
-		"eject": "react-scripts eject"
-	},
-	"eslintConfig": {
-		"extends": [
-			"react-app",
-			"react-app/jest"
-		]
-	},
-	"browserslist": {
-		"production": [
-			">0.2%",
-			"not dead",
-			"not op_mini all"
-		],
-		"development": [
-			"last 1 chrome version",
-			"last 1 firefox version",
-			"last 1 safari version"
-		]
+		"start": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"test": "vitest run"
 	},
 	"devDependencies": {
 		"@netlify/plugin-lighthouse": "^6.0.6",
-		"dotenv": "^16.3.1",
-		"jest": "^27.5.1",
+		"@testing-library/react": "^13.4.0",
+		"@vitejs/plugin-react": "^6.4.0",
+		"jsdom": "^31.3.0",
 		"netlify-plugin-checklinks": "^4.1.1",
-		"netlify-plugin-minify-html": "^0.3.1"
+		"netlify-plugin-minify-html": "^0.3.1",
+		"vite": "^8.4.5",
+		"vitest": "^5.1.2"
+	},
+	"engines": {
+		"node": ">=22.12"
 	}
 }
