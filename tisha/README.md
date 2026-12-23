@@ -23,4 +23,5 @@ These live in Netlify. To run the site locally, put them in a `.env.local` file 
 | `REACT_APP_FIREBASE_STORAGE_PATH` | Storage folder shown on the dashboard's Images screen |
 | `REACT_APP_STRIPE_URL` | Stripe link behind "Buy Now" |
 | `REACT_APP_CLIENT_MANUAL` | Link to the client manual |
+| `REACT_APP_RECAPTCHA_SITE_KEY` | Optional. Public reCAPTCHA key for the signup form. See the server's README |
 | `REACT_APP_API_URL` | Optional. Overrides the email server's address |

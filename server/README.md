@@ -31,6 +31,18 @@ The dashboard's "Send test" button uses `/api/newsletter/test`, which emails onl
 
 The key needs Full access because the server manages contacts. Delivery results are under Broadcasts in Resend.
 
+## Captcha
+
+Google reCAPTCHA scores each signup without showing a puzzle. Below 0.5, or when Google can't be reached, the person gets an email with a link and joins the list only after confirming. Unsubscribing has no captcha, so it always works.
+
+It needs three things in the `tlgriffinbooks` Google Cloud project:
+
+- the reCAPTCHA Enterprise API turned on
+- a score-based website key for `tlgriffinbooks.com`, saved here as `RECAPTCHA_SITE_KEY` and in Netlify as `REACT_APP_RECAPTCHA_SITE_KEY`
+- the reCAPTCHA Enterprise Agent role for the account the function runs as
+
+There is no secret key. Leave `RECAPTCHA_SITE_KEY` empty to turn the captcha off. Google allows 10,000 checks a month for free. The function log shows each score.
+
 ## Test
 
 `npm test` runs without Firebase or Resend, and sends no email.

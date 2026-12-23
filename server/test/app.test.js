@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const { createApp } = require('../app');
+const { createCaptcha } = require('../lib/captcha');
+const { createConfirmation } = require('../lib/confirmToken');
 const { createMailer } = require('../lib/mailer');
 const { createToken } = require('../lib/unsubscribeToken');
 
@@ -22,16 +24,10 @@ function fakeDb(records = {}) {
 		data: () => store.get(id),
 		ref: { delete: async () => store.delete(id) },
 	});
-	const result = (ids) => ({ empty: ids.length === 0, docs: ids.map(snapshot) });
-	const find = (value) => [...store.keys()].filter((id) => store.get(id).email === value);
 	return {
 		store,
 		collection: () => ({
-			get: async () => result([...store.keys()]),
-			where: (_field, _op, value) => ({
-				get: async () => result(find(value)),
-				limit: (n) => ({ get: async () => result(find(value).slice(0, n)) }),
-			}),
+			get: async () => ({ docs: [...store.keys()].map(snapshot) }),
 			doc: (id) => ({
 				get: async () => snapshot(id),
 				create: async (data) => {
@@ -85,7 +81,7 @@ function fakeResend({ contacts = [], reject = {}, pageSize = 100 } = {}) {
 	return state;
 }
 
-function setup({ records, ...resendOptions } = {}) {
+function setup({ records, isLikelyPerson = async () => true, ...resendOptions } = {}) {
 	const db = fakeDb(records);
 	const resend = fakeResend(resendOptions);
 	const app = createApp({
@@ -95,6 +91,7 @@ function setup({ records, ...resendOptions } = {}) {
 			return { uid: token, email: `${token}@site.test` };
 		},
 		mailer: createMailer(() => resend.client, async () => {}),
+		isLikelyPerson,
 		getConfig: () => config,
 	});
 	return { api: request(app), store: db.store, outbox: resend.outbox, resend };
@@ -255,6 +252,27 @@ test('subscribe saves the person, escapes their name and sends one welcome email
 	assert.doesNotMatch(outbox[0].html, /<img src=x>/);
 });
 
+test('one address can never be saved twice', async () => {
+	const { api, store, outbox } = setup({ records: { old: { email: ' Ann@X.com' } } });
+	const add = (email) => api.post('/api/subscribe').send({ firstname: 'Ann', lastname: 'Reader', email });
+	assert.deepEqual((await add('ann@x.com')).body, { success: true });
+	assert.deepEqual([...store.keys()], ['old']);
+	const answers = await Promise.all([add('bob@x.com'), add('BOB@x.com '), add('Bob@X.com')]);
+	for (const { status, body } of answers) assert.deepEqual([status, body], [200, { success: true }]);
+	assert.equal(store.size, 2);
+	assert.equal(outbox.length, 1);
+});
+
+test('unsubscribing finds old entries saved with capitals or spaces', async () => {
+	const records = { a: { email: 'Ann@X.com' }, b: { email: ' ann@x.com ' }, c: { email: 'bob@x.com' } };
+	const typed = setup({ records });
+	assert.equal((await typed.api.post('/api/unsubscribe').send({ email: 'ann@x.com' })).status, 200);
+	assert.deepEqual([...typed.store.keys()], ['c']);
+	const linked = setup({ records });
+	await linked.api.post('/api/unsubscribe').send({ id: 'a', token: createToken('a', 'secret') });
+	assert.deepEqual([...linked.store.keys()], ['c']);
+});
+
 test('someone who unsubscribed in Resend can sign up again', async () => {
 	const { api, resend } = setup({ contacts: [{ email: 'a@x.com', unsubscribed: true }] });
 	await api.post('/api/subscribe').send({ firstname: 'A', lastname: 'B', email: 'a@x.com' });
@@ -312,4 +330,94 @@ test('only the site itself may call the API from a browser', async () => {
 	assert.equal(await allowed('https://deploy-preview-92--tlgriffinbooks.netlify.app'), 'https://deploy-preview-92--tlgriffinbooks.netlify.app');
 	assert.equal(await allowed('https://evil.example'), undefined);
 	assert.equal(await allowed('https://tlgriffinbooks.com.evil.example'), undefined);
+});
+
+const signup = { firstname: 'Ann', lastname: 'Reader', email: 'ann@x.com' };
+const linkIn = ({ html }) => {
+	const [, url] = html.match(/href="([^"]*\/confirm\?[^"]*)"/);
+	return Object.fromEntries(new URL(url.replace(/&amp;/g, '&')).searchParams);
+};
+
+test('a doubtful signup joins the list only after confirming by email', async () => {
+	const { api, store, outbox } = setup({ isLikelyPerson: async () => false });
+	const body = { ...signup, firstname: 'Visit evil.example' };
+	assert.deepEqual((await api.post('/api/subscribe').send(body)).body, { success: true, confirm: true });
+	assert.equal(store.size, 0);
+	assert.equal(outbox.length, 1);
+	assert.doesNotMatch(outbox[0].html + outbox[0].text, /evil\.example|Unsubscribe/);
+
+	const link = linkIn(outbox[0]);
+	assert.equal((await api.post('/api/confirm').send(link)).status, 200);
+	assert.equal((await api.post('/api/confirm').send(link)).status, 200);
+	assert.deepEqual([...store.values()], [body]);
+	assert.equal(outbox.length, 2); // one confirmation, one welcome
+});
+
+test('changed, expired and unrelated links do not confirm anyone', async () => {
+	const { api, store } = setup();
+	const good = createConfirmation(signup, 'secret');
+	const other = createConfirmation({ ...signup, email: 'other@x.com' }, 'secret');
+	const links = [
+		{},
+		{ ...good, data: other.data },
+		{ data: good.data, token: createToken(good.data, 'secret') },
+		createConfirmation(signup, 'secret', Date.now() - 8 * 24 * 60 * 60 * 1000),
+	];
+	for (const link of links) assert.equal((await api.post('/api/confirm').send(link)).status, 400);
+	assert.equal(store.size, 0);
+});
+
+test('confirmation emails are limited for all visitors together', async () => {
+	const { api, outbox } = setup({ isLikelyPerson: async () => false });
+	let last;
+	for (let i = 0; i < 21; i += 1) {
+		last = await api.post('/api/subscribe').set('X-Forwarded-For', `10.0.0.${i}`).send({ ...signup, email: `a${i}@x.com` });
+	}
+	assert.equal(last.status, 429);
+	assert.equal(outbox.length, 20);
+});
+
+test('a confirmation email that could not be sent is not reported as sent', async () => {
+	const { api } = setup({ isLikelyPerson: async () => false, reject: { send: refuse('daily_quota_exceeded', 429) } });
+	assert.equal((await api.post('/api/subscribe').send(signup)).status, 502);
+});
+
+test('the captcha trusts only a valid token with a good score', async () => {
+	const ask = async (answer, { token = 't', siteKey = 'key' } = {}) => {
+		const requests = [];
+		const isLikelyPerson = createCaptcha({
+			projectId: 'project',
+			getSiteKey: () => siteKey,
+			getAccessToken: async () => 'identity',
+			fetch: async (url, options) => {
+				requests.push({ url, ...options });
+				if (answer instanceof Error) throw answer;
+				return answer;
+			},
+		});
+		return [await isLikelyPerson({ token, ip: '10.0.0.1', userAgent: 'browser' }), requests];
+	};
+	const reply = (score, tokenProperties = { valid: true, action: 'subscribe' }) => ({
+		ok: true,
+		json: async () => ({ tokenProperties, riskAnalysis: { score } }),
+	});
+
+	const [accepted, [sent]] = await ask(reply(0.9));
+	assert.equal(accepted, true);
+	assert.match(sent.url, /projects\/project\/assessments$/);
+	assert.equal(sent.headers.Authorization, 'Bearer identity');
+	assert.deepEqual(JSON.parse(sent.body).event, {
+		token: 't', siteKey: 'key', userIpAddress: '10.0.0.1', userAgent: 'browser', expectedAction: 'subscribe',
+	});
+
+	const refused = [
+		reply(0.3),
+		reply(0.9, { valid: false, invalidReason: 'EXPIRED' }),
+		reply(0.9, { valid: true, action: 'login' }),
+		{ ok: false, status: 429 },
+		new Error('offline'),
+	];
+	for (const answer of refused) assert.equal((await ask(answer))[0], false);
+	assert.deepEqual(await ask(reply(0.9), { token: '' }), [false, []]);
+	assert.deepEqual(await ask(reply(0.1), { token: '', siteKey: '' }), [true, []]); // turned off
 });
