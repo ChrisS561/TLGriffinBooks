@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { deleteDoc, getDoc, setDoc } from 'firebase/firestore';
-import { uploadBytes } from 'firebase/storage';
+import { deleteObject, listAll, uploadBytes } from 'firebase/storage';
 import Dashboard from './Components/Dashboard/Dashboard';
 
 const ADMIN = 'c51rsI0jJuSD5rXpnLMyL3BQurJ2';
@@ -29,10 +29,23 @@ vi.mock('firebase/firestore', () => ({
 	setDoc: vi.fn(async () => {}),
 }));
 vi.mock('firebase/storage', () => ({
-	getDownloadURL: vi.fn(),
+	deleteObject: vi.fn(async () => {}),
+	getDownloadURL: vi.fn(async () => 'https://example.com/picture'),
 	listAll: vi.fn(async () => ({ items: [] })),
 	ref: (_storage, path) => path,
 	uploadBytes: vi.fn(async () => {}),
+}));
+
+// The real grid draws only the rows that fit on screen, and the test browser has no size.
+vi.mock('@mui/x-data-grid', () => ({
+	DataGrid: ({ rows, columns }) =>
+		rows.map((row) => (
+			<div key={row.id}>
+				{columns.map((column) => (
+					<span key={column.field}>{column.renderCell ? column.renderCell({ row }) : row[column.field]}</span>
+				))}
+			</div>
+		)),
 }));
 
 const event = { date: '2999-03-06', title: 'Spring signing', city: 'Austin, TX', details: '10am' };
@@ -182,4 +195,21 @@ test('only pictures under 5 MB are uploaded', async () => {
 	expect(uploadBytes).not.toHaveBeenCalled();
 	pick('cover.png', 'image/png');
 	await screen.findByText('cover.png is uploaded.');
+});
+
+test('removing a picture asks first, and says when it fails', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	listAll.mockResolvedValueOnce({ items: [{ fullPath: 'images/old.png', name: 'old.png' }] });
+	vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+	openScreen('Images');
+	const remove = async () => fireEvent.click(await screen.findByRole('button', { name: 'Remove old.png' }));
+	await remove();
+	expect(deleteObject).not.toHaveBeenCalled();
+	deleteObject.mockRejectedValueOnce(new Error('denied'));
+	await remove();
+	await screen.findByText(/old.png was not removed/);
+	await remove();
+	await screen.findByText('old.png is removed.');
+	expect(deleteObject).toHaveBeenLastCalledWith('images/old.png');
+	expect(screen.queryByRole('button', { name: 'Remove old.png' })).toBeNull();
 });
