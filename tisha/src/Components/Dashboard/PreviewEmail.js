@@ -23,7 +23,7 @@ const NewsletterPreviewEmail = ({ name, message, image }) => {
 					<div style={{ textAlign: 'center' }}>
 						<img
 							src={image}
-							alt="Exclusive Preview: T.L Griffin's Newsletter"
+							alt="T.L. Griffin's newsletter"
 							height="300"
 							width="600"
 							style={{ margin: 'auto', maxWidth: '100%', height: 'auto' }}
@@ -36,8 +36,8 @@ const NewsletterPreviewEmail = ({ name, message, image }) => {
 						style={{
 							fontFamily: 'sans-serif',
 							fontSize: 16,
-							lineHeight: 1.3,
-							color: '#666666',
+							lineHeight: 1.6,
+							color: '#46250F',
 							textAlign: 'left',
 							padding: '2%',
 						}}
@@ -49,8 +49,8 @@ const NewsletterPreviewEmail = ({ name, message, image }) => {
 						style={{
 							fontFamily: 'sans-serif',
 							fontSize: 16,
-							lineHeight: 1.3,
-							color: '#666666',
+							lineHeight: 1.6,
+							color: '#46250F',
 							textAlign: 'left',
 							padding: '2%',
 						}}
@@ -65,16 +65,16 @@ const NewsletterPreviewEmail = ({ name, message, image }) => {
 							fontFamily: 'sans-serif',
 							fontSize: 13,
 							lineHeight: 1.2,
-							color: '#666666',
+							color: '#46250F',
 						}}
 					>
-						You received this email because you opted in to our newsletter.
+						You received this email because you signed up for T.L. Griffin's newsletter.
 						<br />
 						<br />
-						Stay connected on social media:
+						Follow along on{' '}
 						<a
 							href="https://www.facebook.com/tisha.griffin.969"
-							style={{ color: '#3b5998', textDecoration: 'none' }}
+							style={{ color: '#72320A', textDecoration: 'underline' }}
 						>
 							Facebook
 						</a>
@@ -82,7 +82,7 @@ const NewsletterPreviewEmail = ({ name, message, image }) => {
 						<br />
 						<a
 							href="/unsubscribe"
-							style={{ color: '#e74c3c', textDecoration: 'underline' }}
+							style={{ color: '#72320A', textDecoration: 'underline' }}
 						>
 							Unsubscribe
 						</a>
