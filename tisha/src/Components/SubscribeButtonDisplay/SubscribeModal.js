@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Box, Container, Modal, Stack, Typography } from '@mui/material';
+import { Box, Container, Modal, Stack, Typography, useMediaQuery } from '@mui/material';
 import SubscribeButtonImage from '../ImageDisplay/SubscribeButtonImage';
 import SubscribeButtonFormControl from './SubscribeButtonFormControl';
 import CloseIcon from '@mui/icons-material/Close';
@@ -7,8 +7,14 @@ import MobileSubscribeModal from './MobileSubscribeModal';
 
 export default function SubscribeModal(props) {
 	const { open, handleClose } = props;
+	const isMobile = useMediaQuery('(max-width:599.95px)');
 
 	const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+	// Only one popup at a time, so the two layouts never stack or fight over focus.
+	if (isMobile) {
+		return <MobileSubscribeModal open={open} handleClose={handleClose} />;
+	}
 
 	return (
 		<div>
@@ -118,7 +124,7 @@ export default function SubscribeModal(props) {
 											fontSize: { sm: 18, md: 20, lg: 25, xl: 30 },
 										}}
 									>
-										STAY CONNECT
+										STAY CONNECTED
 									</Typography>
 									<Typography
 										variant="body1"
@@ -143,7 +149,6 @@ export default function SubscribeModal(props) {
 					</Box>
 				</Container>
 			</Modal>
-			<MobileSubscribeModal open={open} handleClose={handleClose} />
 		</div>
 	);
 }

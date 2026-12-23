@@ -18,7 +18,7 @@ export default function SubscribeButtonImage() {
 			>
 				<img
 					src="https://firebasestorage.googleapis.com/v0/b/tlgriffinbooks.appspot.com/o/Aboutme_Image.jpeg?alt=media&token=ad640cd9-2769-4f1a-8700-82d31cac171a"
-					alt="Profile"
+					alt="T.L. Griffin"
 					loading="lazy"
 					style={{ objectFit: 'contain' }}
 				/>

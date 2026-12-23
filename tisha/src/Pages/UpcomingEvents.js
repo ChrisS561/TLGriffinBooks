@@ -5,8 +5,10 @@ import Navbar from '../Components/Navigation/NavBar';
 import BookSigningPicture from '../Components/ImageDisplay/BookSigningPicture';
 import UpcomingEventsText from './UpcomingEventsText';
 import Footer from '../Components/Footer/Footer';
+import { getUpcomingEvent } from '../content/nextEvent';
 
 export default function UpcomingEvents() {
+	const event = getUpcomingEvent();
 	return (
 		<Grid
 			container
@@ -39,7 +41,7 @@ export default function UpcomingEvents() {
 					}}
 					gutterBottom
 				>
-					A Woman's Worth
+					{event ? event.title : "A Woman's Worth"}
 				</Typography>
 				<Typography
 					variant="h3"
@@ -53,7 +55,7 @@ export default function UpcomingEvents() {
 						paddingLeft: { xs: 2, sm: 4, md: 4 },
 					}}
 				>
-					BOOK
+					UPCOMING
 				</Typography>
 				<Typography
 					variant="h3"
@@ -68,11 +70,11 @@ export default function UpcomingEvents() {
 					}}
 					gutterBottom
 				>
-					SIGNING
+					EVENTS
 				</Typography>
 			</Grid>
 			<Grid item xs={12} mt={{ xs: 10, sm: 15 }}>
-				<UpcomingEventsText />
+				<UpcomingEventsText event={event} />
 			</Grid>
 			<Grid item xs={12}>
 				<Footer />

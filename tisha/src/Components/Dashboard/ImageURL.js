@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { DataGrid } from '@mui/x-data-grid';
 import CircularProgress from '@mui/material/CircularProgress';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import { ref, listAll, getDownloadURL } from 'firebase/storage';
-import { v4 as uuidv4 } from 'uuid';
-import Button from '@mui/material/Button'
 import UploadButton from './UploadButton';
 import { storage } from '../../Firebase/Firebase';
 
@@ -19,35 +18,32 @@ const columns = [
 export default function ImageUrl(props) {
 	const [rows, setRows] = React.useState([]);
 	const [loading, setLoading] = React.useState(true);
+	const [error, setError] = React.useState('');
+
+	const getData = React.useCallback(async () => {
+		try {
+			const { items } = await listAll(ref(storage, process.env.REACT_APP_FIREBASE_STORAGE_PATH));
+			setRows(
+				await Promise.all(
+					items.map(async (item) => ({
+						id: item.fullPath,
+						name: item.name,
+						url: await getDownloadURL(item),
+					}))
+				)
+			);
+			setError('');
+		} catch (err) {
+			console.error(err);
+			setError('The images could not be loaded. Please try again later.');
+		} finally {
+			setLoading(false);
+		}
+	}, []);
 
 	React.useEffect(() => {
-		const getData = async () => {
-
-			const listRef = ref(storage, process.env.REACT_APP_FIREBASE_STORAGE_PATH);
-
-			try {
-				const res = await listAll(listRef);
-
-				const newData = [];
-				for (const itemRef of res.items) {
-					const downloadURL = await getDownloadURL(itemRef);
-					newData.push({
-						id: uuidv4(),
-						name: itemRef.name,
-						url: downloadURL,
-					});
-				}
-
-				setRows(newData);
-				setLoading(false);
-			} catch (error) {
-				console.error(error);
-				setLoading(false);
-			}
-		};
-
 		getData();
-	}, []);
+	}, [getData]);
 
 	return loading ? (
 		<Box
@@ -62,11 +58,8 @@ export default function ImageUrl(props) {
 		</Box>
 	) : (
 		<>
-        <Button>
-            
-        </Button>
-        <>
-		<UploadButton/>
+		<UploadButton onUploaded={getData} />
+			{error && <Alert severity="error">{error}</Alert>}
 			<div style={{ height: '100vh', width: '100%' }}>
 				<DataGrid
 					rows={rows}
@@ -75,7 +68,6 @@ export default function ImageUrl(props) {
 					checkboxSelection
 				/>
 			</div>
-            </>
 		</>
 	);
 }

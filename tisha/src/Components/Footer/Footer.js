@@ -26,7 +26,7 @@ export default function Footer({ toolbarColor }) {
 											marginTop: '1rem',
 										}}
 									>
-										T.L Griffin
+										T.L. Griffin
 									</Typography>
 								</Box>
 							</Grid>

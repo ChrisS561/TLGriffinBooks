@@ -3,30 +3,30 @@ import { storage } from '../../Firebase/Firebase';
 import { ref, uploadBytes } from 'firebase/storage';
 import Typography from '@mui/material/Typography';
 
-export default function UploadButton() {
+export default function UploadButton({ onUploaded }) {
 	const [selectedFile, setSelectedFile] = useState(null);
 	const [isSelected, setIsSelected] = useState(false);
 	const [message, setMessage] = useState('');
 
 	const changeHandler = (event) => {
-		setSelectedFile(event.target.files[0]);
-		setIsSelected(true);
+		setSelectedFile(event.target.files[0] || null);
+		setIsSelected(event.target.files.length > 0);
 	};
 
 	const handleSubmission = () => {
 		if (selectedFile === null) return;
 		const imageRef = ref(
 			storage,
-			`${process.env.REACT_APP_FIREBASE_STORAGE_PATH}/${selectedFile.name}`
+			[process.env.REACT_APP_FIREBASE_STORAGE_PATH, selectedFile.name].filter(Boolean).join('/')
 		);
 		uploadBytes(imageRef, selectedFile)
 			.then(() => {
-				setMessage('Image Upload');
+				setMessage('Image uploaded');
+				onUploaded();
 			})
 			.catch((e) => {
-				setMessage('There was an error:', e.message);
+				setMessage(`There was an error: ${e.message}`);
 			});
-		console.log('File submitted:', selectedFile);
 	};
 
 	return (

@@ -1,8 +1,9 @@
 import { Box, Stack, Typography } from '@mui/material';
 import React from 'react';
+import { formatEventDate } from '../../content/nextEvent';
 
 
-export default function DateHomepage() {
+export default function DateHomepage({ date }) {
 	return (
 		<div>
 			<Box
@@ -30,7 +31,7 @@ export default function DateHomepage() {
 							fontSize: { sm: 35, md: 48, lg: 60 },
 						}}
 					>
-						Nov
+						{formatEventDate(date, { month: 'short' })}
 					</Typography>
 					<Typography
 						variant="h3"
@@ -43,7 +44,7 @@ export default function DateHomepage() {
 							fontSize: { sm: 35, md: 48, lg: 60 },
 						}}
 					>
-						2nd
+						{formatEventDate(date, { day: 'numeric' })}
 					</Typography>
 				</Stack>
 			</Box>

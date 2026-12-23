@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Visitors never touch the database directly. Signup and unsubscribe go through
+// the server, which uses the Admin SDK and is not limited by these rules.
+// The UID is the dashboard admin's Firebase Authentication account.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == 'c51rsI0jJuSD5rXpnLMyL3BQurJ2';
+    }
+  }
+}
