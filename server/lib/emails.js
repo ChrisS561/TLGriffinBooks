@@ -99,7 +99,16 @@ const paragraph = (html) => `
                   </td>
                 </tr>`;
 
-function layout({ title, heading, imageUrl, body, unsubscribeUrl }) {
+const FOOTER_LINK = 'color: #72320A; text-decoration: underline;';
+
+const subscriberFooter = (unsubscribeUrl) => `
+              You received this email because you signed up for ${AUTHOR}'s newsletter.
+              <br><br>Follow along on
+              <a href="${FACEBOOK_URL}" style="${FOOTER_LINK}">Facebook</a>
+              <br><br>
+              <a href="${escapeHtml(unsubscribeUrl)}" style="${FOOTER_LINK}">Unsubscribe</a>`;
+
+function layout({ title, heading, imageUrl, body, footer }) {
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -129,12 +138,7 @@ function layout({ title, heading, imageUrl, body, unsubscribeUrl }) {
             </td>
           </tr>
           <tr>
-            <td style="text-align: center; padding: 4% 0; font-family: sans-serif; font-size: 13px; line-height: 1.5; color: #72320A;">
-              You received this email because you signed up for ${AUTHOR}'s newsletter.
-              <br><br>Follow along on
-              <a href="${FACEBOOK_URL}" style="color: #72320A; text-decoration: underline;">Facebook</a>
-              <br><br>
-              <a href="${escapeHtml(unsubscribeUrl)}" style="color: #72320A; text-decoration: underline;">Unsubscribe</a>
+            <td style="text-align: center; padding: 4% 0; font-family: sans-serif; font-size: 13px; line-height: 1.5; color: #72320A;">${footer}
             </td>
           </tr>
         </table>
@@ -158,7 +162,7 @@ function newsletterEmail({ name, subject, message, imageUrl, unsubscribeUrl }) {
 			title: subject,
 			imageUrl,
 			body: paragraph(`${escapeHtml(name)},`) + paragraph(withLineBreaks(message)),
-			unsubscribeUrl,
+			footer: subscriberFooter(unsubscribeUrl),
 		}),
 	};
 }
@@ -179,10 +183,29 @@ function welcomeEmail({ firstname, imageUrl, unsubscribeUrl }) {
 			heading: title,
 			imageUrl,
 			body: [`Dear ${escapeHtml(firstname)},`, ...lines].map(paragraph).join(''),
-			unsubscribeUrl,
+			footer: subscriberFooter(unsubscribeUrl),
 		}),
 		text: [`Dear ${firstname},`, ...lines, `Unsubscribe: ${unsubscribeUrl}`].join('\n\n'),
 	};
 }
 
-module.exports = { escapeHtml, newsletterEmail, welcomeEmail };
+/** Leaves out the typed name, which a bot could use to send its own text to a stranger. */
+function confirmEmail({ imageUrl, confirmUrl }) {
+	const title = `Confirm your email for ${AUTHOR}'s newsletter`;
+	const intro = `Someone, hopefully you, asked to join ${AUTHOR}'s newsletter with this address. Please confirm that it was you:`;
+	const ignore = "If it wasn't you, ignore this email and you won't hear from me again. The link works for a week.";
+	const button = `<a href="${escapeHtml(confirmUrl)}" style="display: inline-block; padding: 12px 24px; background: #72320A; color: #ffffff; text-decoration: none;">Confirm my email</a>`;
+	return {
+		subject: title,
+		html: layout({
+			title,
+			heading: title,
+			imageUrl,
+			body: [intro, button, ignore].map(paragraph).join(''),
+			footer: 'You are not on the list yet.',
+		}),
+		text: [intro, confirmUrl, ignore].join('\n\n'),
+	};
+}
+
+module.exports = { confirmEmail, escapeHtml, newsletterEmail, welcomeEmail };

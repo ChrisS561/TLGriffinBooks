@@ -139,3 +139,20 @@ test('each page has its own title', () => {
 	openPage('/');
 	expect(document.title).toMatch(/Author of A Woman's Worth/);
 });
+
+test('a doubtful signup is asked to confirm by email', async () => {
+	mockServer(true, { success: true, confirm: true });
+	render(<SubscribeForm />);
+	fillForm();
+	await screen.findByText(/open the email we just sent to ann@example.com/);
+});
+
+test('the confirmation page waits for a click', async () => {
+	mockServer(true, { success: true });
+	openPage('/confirm?data=abc&token=xyz');
+	expect(global.fetch).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole('button', { name: 'Confirm my email' }));
+	await screen.findByText(/on the list/);
+	expect(global.fetch.mock.calls[0][0]).toMatch(/\/confirm$/);
+	expect(lastBody()).toEqual({ data: 'abc', token: 'xyz' });
+});

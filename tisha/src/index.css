@@ -326,6 +326,10 @@ body {
 
 .site .form__error { color: #a81c1c; font-size: 1rem; }
 .form .btn { justify-self: start; }
+.site .form__note { font-size: 0.875rem; }
+
+/* Google allows hiding its badge because the signup form says that reCAPTCHA is used. */
+.grecaptcha-badge { visibility: hidden; }
 
 /* Reading page */
 .reading {

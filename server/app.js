@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const { rateLimit } = require('express-rate-limit');
-const { newsletterEmail, welcomeEmail } = require('./lib/emails');
+const { createConfirmation, readConfirmation } = require('./lib/confirmToken');
+const { confirmEmail, newsletterEmail, welcomeEmail } = require('./lib/emails');
 const { createToken, isValidToken } = require('./lib/unsubscribeToken');
 
 const EMAIL_PATTERN = /^[^\s@<>"',;]+@[^\s@<>"',;.]+(\.[^\s@<>"',;.]+)+$/;
@@ -27,9 +28,10 @@ const isHttpsUrl = (value) => URL.canParse(value) && new URL(value).protocol ===
  * @param {object} deps.db Firestore instance.
  * @param {(idToken: string) => Promise<{uid: string}>} deps.verifyIdToken
  * @param {object} deps.mailer See lib/mailer.js.
+ * @param {(visitor: object) => Promise<boolean>} deps.isLikelyPerson See lib/captcha.js.
  * @param {() => object} deps.getConfig Read per request: secrets do not exist at load time.
  */
-function createApp({ db, verifyIdToken, mailer, getConfig }) {
+function createApp({ db, verifyIdToken, mailer, isLikelyPerson, getConfig }) {
 	const app = express();
 	const users = db.collection('users');
 
@@ -51,6 +53,14 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 	};
 	const adminLimit = rateLimit({ ...limitOptions, limit: 30 });
 	const testLimit = rateLimit({ ...limitOptions, limit: 10 });
+	// For all visitors together, so bots using many addresses can't use up the day's 100 emails at once.
+	const confirmationLimit = rateLimit({
+		...limitOptions,
+		windowMs: 60 * 60 * 1000,
+		limit: 20,
+		keyGenerator: () => 'everyone',
+		message: { success: false, error: 'Too many people are signing up right now. Please try again in an hour.' },
+	});
 	const publicLimit = rateLimit({
 		...limitOptions,
 		limit: 10,
@@ -95,8 +105,49 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 		});
 	};
 
-	/** Adds a subscriber and sends the welcome email. */
-	app.post('/api/subscribe', publicLimit, async (req, res) => {
+	/** Saves a subscriber and sends the welcome email. Does nothing for someone already on the list. */
+	const addSubscriber = async ({ firstname, lastname, email }) => {
+		try {
+			await mailer.resubscribe(email);
+		} catch (error) {
+			console.error('Could not update the contact in Resend:', error.message);
+		}
+
+		const existing = await users.where('email', '==', email).limit(1).get();
+		if (!existing.empty) return;
+
+		const subscriberId = crypto.createHash('sha256').update(email).digest('hex');
+		try {
+			await users.doc(subscriberId).create({ firstname, lastname, email });
+		} catch (error) {
+			if (error.code === 6) return; // double click: already created
+			throw error;
+		}
+
+		try {
+			await send(email, subscriberId, (unsubscribeUrl) =>
+				welcomeEmail({ firstname, imageUrl: getConfig().defaultImageUrl, unsubscribeUrl })
+			);
+		} catch (error) {
+			console.error('Subscribed, but the welcome email failed:', error.message);
+		}
+	};
+
+	const sendConfirmation = (signup) => {
+		const { siteUrl, fromEmail, defaultImageUrl, unsubscribeSecret } = getConfig();
+		const query = new URLSearchParams(createConfirmation(signup, unsubscribeSecret));
+		return mailer.sendEmail({
+			to: signup.email,
+			from: fromEmail,
+			...confirmEmail({ imageUrl: defaultImageUrl, confirmUrl: `${siteUrl}/confirm?${query}` }),
+		});
+	};
+
+	/**
+	 * Signs someone up. When the captcha isn't sure it's a person, they get an email with a link
+	 * to confirm instead. So nobody is locked out, and bots can't fill the list.
+	 */
+	app.post('/api/subscribe', publicLimit, async (req, res, next) => {
 		const firstname = cleanText(req.body?.firstname);
 		const lastname = cleanText(req.body?.lastname);
 		const email = cleanText(req.body?.email).toLowerCase();
@@ -111,35 +162,49 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 			return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
 		}
 
+		req.signup = { firstname, lastname, email };
+		const isPerson = await isLikelyPerson({
+			token: cleanText(req.body.captchaToken),
+			ip: req.ip,
+			userAgent: req.get('user-agent') || '',
+		});
+		if (!isPerson) return next();
+
 		try {
-			try {
-				await mailer.resubscribe(email);
-			} catch (error) {
-				console.error('Could not update the contact in Resend:', error.message);
-			}
-
-			const existing = await users.where('email', '==', email).limit(1).get();
-			// Same answer either way, so the form can't be used to find out who subscribes.
-			if (!existing.empty) return res.json({ success: true });
-
-			const subscriberId = crypto.createHash('sha256').update(email).digest('hex');
-			try {
-				await users.doc(subscriberId).create({ firstname, lastname, email });
-			} catch (error) {
-				if (error.code === 6) return res.json({ success: true }); // double click: already created
-				throw error;
-			}
-
-			try {
-				await send(email, subscriberId, (unsubscribeUrl) =>
-					welcomeEmail({ firstname, imageUrl: getConfig().defaultImageUrl, unsubscribeUrl })
-				);
-			} catch (error) {
-				console.error('Subscribed, but the welcome email failed:', error.message);
-			}
+			await addSubscriber(req.signup);
+			// Same answer for people already on the list, so the form can't be used to find out who subscribes.
 			return res.json({ success: true });
 		} catch (error) {
 			console.error('Subscribe failed:', error.message);
+			return res.status(500).json({ success: false, error: 'Something went wrong. Please try again later.' });
+		}
+	}, confirmationLimit, async (req, res) => {
+		try {
+			await sendConfirmation(req.signup);
+			return res.json({ success: true, confirm: true });
+		} catch (error) {
+			console.error('The confirmation email failed:', error.message);
+			return res.status(502).json({ success: false, error: 'The confirmation email could not be sent. Please try again later.' });
+		}
+	});
+
+	/** Finishes a signup from the link in the confirmation email. */
+	app.post('/api/confirm', publicLimit, async (req, res) => {
+		const signup = readConfirmation(
+			{ data: cleanText(req.body?.data), token: cleanText(req.body?.token) },
+			getConfig().unsubscribeSecret
+		);
+		if (!signup) {
+			return res.status(400).json({
+				success: false,
+				error: 'This link is not valid or is more than a week old. Please sign up again.',
+			});
+		}
+		try {
+			await addSubscriber(signup);
+			return res.json({ success: true });
+		} catch (error) {
+			console.error('Confirm failed:', error.message);
 			return res.status(500).json({ success: false, error: 'Something went wrong. Please try again later.' });
 		}
 	});

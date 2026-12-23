@@ -5,6 +5,7 @@ import Book from './Pages/Book';
 import Events from './Pages/Events';
 import About from './Pages/About';
 import Preview from './Pages/Preview';
+import Confirm from './Pages/Confirm';
 import Unsubscribe from './Pages/Unsubscribe';
 import ErrorBoundary from './Components/ErrorBoundary';
 import { NotFound, PaymentFailed, PaymentSuccess } from './Pages/Message';
@@ -27,6 +28,7 @@ function App() {
 					<Route path="/failed" element={<PaymentFailed />} />
 					<Route path="/signin" element={<SignIn />} />
 					<Route path="/dashboard" element={<Dashboard />} />
+					<Route path="/confirm" element={<Confirm />} />
 					<Route path="/unsubscribe" element={<Unsubscribe />} />
 					<Route path="*" element={<NotFound />} />
 				</Routes>
