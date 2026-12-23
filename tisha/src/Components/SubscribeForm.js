@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import validator from 'validator';
 import { postToApi } from '../api';
 
 const NAME_FIELDS = [
@@ -8,6 +7,9 @@ const NAME_FIELDS = [
 ];
 const EMAIL_FIELD = { name: 'email', label: 'Email address', type: 'email', autoComplete: 'email' };
 const FIELDS = [...NAME_FIELDS, EMAIL_FIELD];
+
+// Catches typing mistakes. The server does the full check.
+const LOOKS_LIKE_EMAIL = /^\S+@\S+\.\S+$/;
 
 export default function SubscribeForm() {
 	const [form, setForm] = useState({ firstname: '', lastname: '', email: '' });
@@ -27,7 +29,7 @@ export default function SubscribeForm() {
 			setError('Please fill in all three boxes.');
 			return;
 		}
-		if (!validator.isEmail(form.email.trim())) {
+		if (!LOOKS_LIKE_EMAIL.test(form.email.trim())) {
 			setError('Please enter a valid email address.');
 			return;
 		}
