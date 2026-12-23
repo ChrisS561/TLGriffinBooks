@@ -1,15 +1,18 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 import SubscribeForm from './Components/SubscribeForm';
 import { formatEventDate, getUpcomingEvent } from './content/nextEvent';
 
-jest.mock('./Firebase/Firebase', () => ({ auth: {}, storage: {}, db: {} }));
-jest.mock('firebase/auth', () => ({}));
-jest.mock('firebase/firestore', () => ({}));
-jest.mock('firebase/storage', () => ({}));
+vi.mock('./Firebase/Firebase', () => ({ auth: {}, storage: {}, db: {} }));
+vi.mock('firebase/auth', () => ({}));
+vi.mock('firebase/firestore', () => ({}));
+vi.mock('firebase/storage', () => ({}));
 
-window.scrollTo = jest.fn();
+afterEach(cleanup);
+
+window.scrollTo = vi.fn();
 
 const openPage = (path) =>
 	render(
@@ -19,7 +22,7 @@ const openPage = (path) =>
 	);
 
 const mockServer = (ok, body) => {
-	global.fetch = jest.fn().mockResolvedValue({ ok, json: async () => body });
+	global.fetch = vi.fn().mockResolvedValue({ ok, json: async () => body });
 };
 const lastBody = () => JSON.parse(global.fetch.mock.calls[0][1].body);
 
