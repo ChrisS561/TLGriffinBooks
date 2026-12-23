@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
-import SubscribeForm from './Components/SubscribeButtonDisplay/SubscribeButtonFormControl';
+import SubscribeForm from './Components/SubscribeForm';
 import { formatEventDate, getUpcomingEvent } from './content/nextEvent';
 
 jest.mock('./Firebase/Firebase', () => ({ auth: {}, storage: {}, db: {} }));
 jest.mock('firebase/auth', () => ({}));
 jest.mock('firebase/firestore', () => ({}));
 jest.mock('firebase/storage', () => ({}));
+
+window.scrollTo = jest.fn();
 
 const openPage = (path) =>
 	render(
@@ -26,6 +28,24 @@ test('unknown addresses show a not found page', () => {
 	expect(screen.getByText('Page not found')).toBeTruthy();
 });
 
+test('every public page opens with its heading and the signup form', () => {
+	const pages = {
+		'/': /A Woman.s Worth/,
+		'/about': 'T.L. Griffin',
+		'/a-womans-worth': /A Woman.s Worth/,
+		'/preview': /A Woman.s Worth/,
+		'/upcoming-events': 'Upcoming events',
+		'/success': 'Thank you!',
+		'/failed': /Payment didn.t go through/,
+	};
+	Object.entries(pages).forEach(([path, heading]) => {
+		const { unmount } = openPage(path);
+		expect(screen.getByRole('heading', { level: 1, name: heading })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Subscribe' })).toBeTruthy();
+		unmount();
+	});
+});
+
 test('an event shows through its own day, then hides itself', () => {
 	const event = { date: '2027-03-06' };
 	expect(getUpcomingEvent(event, new Date('2027-03-06T20:00:00'))).toBe(event);
@@ -35,10 +55,10 @@ test('an event shows through its own day, then hides itself', () => {
 });
 
 const fillForm = () => {
-	fireEvent.change(screen.getByLabelText(/First Name/), { target: { value: 'Ann' } });
-	fireEvent.change(screen.getByLabelText(/Last Name/), { target: { value: 'Reader' } });
-	fireEvent.change(screen.getByLabelText(/email/), { target: { value: 'ann@example.com' } });
-	fireEvent.click(screen.getByRole('button', { name: 'SUBSCRIBE' }));
+	fireEvent.change(screen.getByLabelText(/First name/), { target: { value: 'Ann' } });
+	fireEvent.change(screen.getByLabelText(/Last name/), { target: { value: 'Reader' } });
+	fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'ann@example.com' } });
+	fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
 };
 
 test('signing up tells the visitor it worked', async () => {

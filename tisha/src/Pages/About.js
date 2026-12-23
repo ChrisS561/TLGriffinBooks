@@ -1,84 +1,38 @@
 import React from 'react';
-import { Typography, Grid } from '@mui/material';
-import '../index.css';
-import Navbar from '../Components/Navigation/NavBar';
-import Footer from '../Components/Footer/Footer';
-import AboutText from './AboutText';
-import AboutPicture from '../Components/ImageDisplay/AboutPicture';
+import Layout from '../Components/Layout';
+import { Photo } from '../Components/Photo';
+import { LinkButton } from '../Components/Buttons';
 
 export default function About() {
 	return (
-		<>
-			<Grid
-				container
-				className="about-bg"
-				alignItems="center"
-				justifyContent={{ md: 'center' }}
-			>
-				<Navbar />
-
-				<Grid item xs={12} sm={6} md={5} lg={3} margin={{ xs: 2, sm: 0 }}>
-					<AboutPicture marginTop={{ xs: 10, sm: 25 }} />
-				</Grid>
-				<Grid
-					item
-					display="flex"
-					flexDirection="column"
-					justifyContent="center"
-					textAlign={{ xs: 'left', md: 'left' }}
-				>
-					<Typography
-						variant="h3"
-						sx={{
-							color: '#72320A',
-							textTransform: 'capitalize',
-							letterSpacing: { xs: '2px', sm: '1px' },
-							fontFamily: 'Inter, sans-serif',
-							fontSize: { xs: 21, sm: 25, lg: 25 },
-							paddingLeft: { xs: 2, sm: 4, md: 4 },
-							mt: { sm: 15 },
-						}}
-						gutterBottom
-					>
-						About The Author
-					</Typography>
-					<Typography
-						variant="h3"
-						sx={{
-							color: '#72320A',
-							textTransform: 'capitalize',
-							fontWeight: 'bold',
-							letterSpacing: { xs: '5px', sm: '10px' },
-							fontFamily: 'Inter, sans-serif',
-							fontSize: { xs: 36, sm: 48, lg: 60 },
-							paddingLeft: { xs: 2, sm: 4, md: 4 },
-						}}
-					>
-						T.L.
-					</Typography>
-					<Typography
-						variant="h3"
-						sx={{
-							color: '#72320A',
-							textTransform: 'capitalize',
-							fontWeight: 'bold',
-							letterSpacing: { xs: '5px', sm: '10px' },
-							fontFamily: 'Inter, sans-serif',
-							fontSize: { xs: 36, sm: 48, lg: 60 },
-							paddingLeft: { xs: 2, sm: 4, md: 4 },
-						}}
-						gutterBottom
-					>
-						GRIFFIN
-					</Typography>
-				</Grid>
-				<Grid item xs={12} mt={{ xs: 10, sm: 15 }}>
-					<AboutText />
-				</Grid>
-				<Grid item xs={12}>
-					<Footer />
-				</Grid>
-			</Grid>
-		</>
+		<Layout>
+			<section className="section--top">
+				<div className="wrap split split--start">
+					<Photo name="portrait" className="photo-tall" priority />
+					<div className="stack">
+						<h1>T.L. Griffin</h1>
+						<p className="lead">
+							T.L. Griffin is a writer from Wichita Falls, Texas, who now calls Austin home.
+							She has been a nurse for more than two decades, work that has deepened her
+							compassion and her empathy for others.
+						</p>
+						<p>
+							Her inspiration comes from the remarkable women who shaped her life: her
+							mother, her aunts, and her sisters. Their unwavering support lifted her up and
+							made her want to become a better person.
+						</p>
+						<p>
+							Now she hopes to pay it forward. Through her writing, she wants to uplift and
+							motivate people, and to encourage them to support one another.
+						</p>
+						<p>
+							And a fun fact: she loves watching cartoons, a reminder that adults can find
+							joy in simple pleasures too.
+						</p>
+						<LinkButton to="/a-womans-worth">See her book</LinkButton>
+					</div>
+				</div>
+			</section>
+		</Layout>
 	);
 }

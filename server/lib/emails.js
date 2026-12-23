@@ -94,7 +94,7 @@ const STYLES = `<style type="text/css">
 
 const paragraph = (html) => `
                 <tr>
-                  <td style="padding: 2%; font-family: sans-serif; font-size: 16px; line-height: 1.3; color: #666666; text-align: left;">
+                  <td style="padding: 10px 24px; font-family: sans-serif; font-size: 16px; line-height: 1.6; color: #46250F; text-align: left;">
                     ${html}
                   </td>
                 </tr>`;
@@ -109,13 +109,13 @@ function layout({ title, heading, imageUrl, body, unsubscribeUrl }) {
   <title>${escapeHtml(title)}</title>
   ${STYLES}
 </head>
-<body bgcolor="#222222" style="margin: 0; padding: 0; -webkit-text-size-adjust: none; -ms-text-size-adjust: none;">
-  <table cellpadding="0" cellspacing="0" border="0" height="100%" width="100%" bgcolor="#222222" style="border-collapse: collapse;">
+<body bgcolor="#E6E2DF" style="margin: 0; padding: 0; -webkit-text-size-adjust: none; -ms-text-size-adjust: none;">
+  <table cellpadding="0" cellspacing="0" border="0" height="100%" width="100%" bgcolor="#E6E2DF" style="border-collapse: collapse;">
     <tr>
       <td>
         <table border="0" width="600" cellpadding="0" cellspacing="0" align="center" style="width: 600px; margin: auto;" class="email-container">
           ${heading ? `<tr>
-            <td style="padding: 5px 0; text-align: center; font-family: sans-serif; font-size: 15px; color: #999999;">${escapeHtml(heading)}</td>
+            <td style="padding: 12px 0; text-align: center; font-family: sans-serif; font-size: 15px; color: #72320A;">${escapeHtml(heading)}</td>
           </tr>` : ''}
           <tr>
             <td>
@@ -129,12 +129,12 @@ function layout({ title, heading, imageUrl, body, unsubscribeUrl }) {
             </td>
           </tr>
           <tr>
-            <td style="text-align: center; padding: 4% 0; font-family: sans-serif; font-size: 13px; line-height: 1.2; color: #999999;">
-              You received this email because you opted in to our newsletter.
-              <br><br>Stay connected on social media:
-              <a href="${FACEBOOK_URL}" style="color: #8b9dc3; text-decoration: none;">Facebook</a>
+            <td style="text-align: center; padding: 4% 0; font-family: sans-serif; font-size: 13px; line-height: 1.5; color: #72320A;">
+              You received this email because you signed up for ${AUTHOR}'s newsletter.
+              <br><br>Follow along on
+              <a href="${FACEBOOK_URL}" style="color: #72320A; text-decoration: underline;">Facebook</a>
               <br><br>
-              <a href="${escapeHtml(unsubscribeUrl)}" style="color: #e74c3c; text-decoration: underline;">Unsubscribe</a>
+              <a href="${escapeHtml(unsubscribeUrl)}" style="color: #72320A; text-decoration: underline;">Unsubscribe</a>
             </td>
           </tr>
         </table>
@@ -160,17 +160,18 @@ function newsletterEmail({ name, subject, message, imageUrl, unsubscribeUrl }) {
 
 function welcomeEmail({ firstname, imageUrl, unsubscribeUrl }) {
 	const lines = [
-		`Thank you for joining ${AUTHOR}'s newsletter community. I am delighted to have you on board!`,
-		"Get ready for an exclusive literary journey. As a subscriber, you'll receive sneak peeks into upcoming works, behind-the-scenes insights, and special promotions just for you.",
-		`Feel free to reply to this email with any thoughts, questions, or topics you'd like ${AUTHOR} to cover in future newsletters. Your input is invaluable!`,
-		'Best regards,',
+		"Thank you for joining my newsletter. I'm so glad you're here!",
+		"As a subscriber, you'll get sneak peeks of upcoming work, behind-the-scenes stories, and special offers, along with news about books and events.",
+		"If you have a thought, a question, or a topic you'd like me to write about, just reply to this email. I'd love to hear from you.",
+		'With gratitude,',
 		AUTHOR,
 	];
+	const title = `Welcome to ${AUTHOR}'s newsletter`;
 	return {
-		subject: 'Unlock Exclusive Stories and Updates!📚',
+		subject: "Welcome! I'm so glad you're here",
 		html: layout({
-			title: `Welcome to ${AUTHOR}'s Newsletter!`,
-			heading: `Welcome to ${AUTHOR}'s Newsletter!`,
+			title,
+			heading: title,
 			imageUrl,
 			body: [`Dear ${escapeHtml(firstname)},`, ...lines].map(paragraph).join(''),
 			unsubscribeUrl,
