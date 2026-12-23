@@ -38,8 +38,8 @@ export default function Newsletter() {
 			setResult({
 				severity: failed ? 'warning' : 'success',
 				text: failed
-					? `Sent to ${sent} subscribers, but ${failed} emails failed. Sending again would email everyone twice.`
-					: `Newsletter sent to ${sent} subscribers.`,
+					? `Your newsletter is on its way to ${sent} subscribers, but ${failed} addresses were not accepted. Sending again would email everyone twice.`
+					: `Your newsletter is on its way to ${sent} subscribers. You can follow delivery under Broadcasts in Resend.`,
 			});
 			handleClear();
 		} catch (error) {
@@ -131,7 +131,8 @@ export default function Newsletter() {
 					>
 						<CircularProgress />
 						<Typography sx={{ marginTop: 2, textAlign: 'center' }}>
-							Your newsletter is being sent
+							Preparing your newsletter. The first one can take a few minutes, so
+							keep this page open.
 						</Typography>
 					</Box>
 				) : (

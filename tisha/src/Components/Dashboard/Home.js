@@ -14,10 +14,10 @@ const dashboardInformation = [
 	},
 	{
 		index: 2,
-		name: 'SendGrid',
+		name: 'Resend',
 		description:
-			'SendGrid is used for sending emails. Check your daily quota of sent emails.',
-		links: 'https://app.sendgrid.com/',
+			'Resend is used for sending emails. Check your newsletters under Broadcasts, and your daily quota of welcome emails.',
+		links: 'https://resend.com/broadcasts',
 	},
 	{
 		index: 3,
