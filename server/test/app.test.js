@@ -188,7 +188,28 @@ test('newsletter fields have length limits', async () => {
 	assert.equal(resend.broadcasts.length, 0);
 });
 
-test('a test newsletter goes only to the signed-in admin', async () => {
+test('a test newsletter can go to one other address, which is not subscribed', async () => {
+	const { api, store, resend, outbox } = setup({ records: people });
+	const post = (to) => api.post('/api/newsletter/test').set('Authorization', 'Bearer admin').send({ ...newsletter, to });
+	assert.deepEqual((await post(' check@else.test ')).body, { success: true, to: 'check@else.test' });
+	for (const to of ['', 'nope', 'a@x.com, b@x.com', ['a@x.com', 'b@x.com']]) {
+		assert.equal((await post(to)).status, 400);
+	}
+	assert.deepEqual(outbox.map((email) => email.to), ['check@else.test']);
+	assert.equal(store.size, 2);
+	assert.equal(resend.contacts.length, 0);
+	assert.equal(resend.broadcasts.length, 0);
+});
+
+test('test newsletters are rate limited', async () => {
+	const { api, outbox } = setup({ records: people });
+	const post = () => api.post('/api/newsletter/test').set('Authorization', 'Bearer admin').send(newsletter);
+	for (let i = 0; i < 10; i += 1) assert.equal((await post()).status, 200);
+	assert.equal((await post()).status, 429);
+	assert.equal(outbox.length, 10);
+});
+
+test('without an address, a test newsletter goes only to the signed-in admin', async () => {
 	const { api, resend, outbox } = setup({ records: people });
 	const post = (token) => api.post('/api/newsletter/test').set('Authorization', `Bearer ${token}`).send(newsletter);
 	assert.equal((await post('stranger')).status, 403);

@@ -50,6 +50,7 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 		message: { success: false, error: 'Too many attempts. Please try again later.' },
 	};
 	const adminLimit = rateLimit({ ...limitOptions, limit: 30 });
+	const testLimit = rateLimit({ ...limitOptions, limit: 10 });
 	const publicLimit = rateLimit({
 		...limitOptions,
 		limit: 10,
@@ -204,11 +205,14 @@ function createApp({ db, verifyIdToken, mailer, getConfig }) {
 		return next();
 	};
 
-	/** Sends the newsletter to the signed-in admin only, to check it first. */
-	app.post('/api/newsletter/test', adminLimit, requireAdmin, readNewsletter, async (req, res) => {
-		const to = req.user.email;
-		if (!to) {
-			return res.status(400).json({ success: false, error: 'This account has no email address to send a test to.' });
+	/**
+	 * Sends the newsletter to one address, to check it first: `to`, or the signed-in admin's own.
+	 * The address is not saved anywhere.
+	 */
+	app.post('/api/newsletter/test', testLimit, requireAdmin, readNewsletter, async (req, res) => {
+		const to = cleanText(req.body.to === undefined ? req.user.email : req.body.to);
+		if (!isEmail(to)) {
+			return res.status(400).json({ success: false, error: 'Please enter one full email address for the test.' });
 		}
 		try {
 			const { siteUrl, fromEmail } = getConfig();
